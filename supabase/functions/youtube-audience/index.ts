@@ -29,13 +29,24 @@ const GOOGLE_CLIENT_ID     = Deno.env.get('GOOGLE_OAUTH_CLIENT_ID')     || '';
 const GOOGLE_CLIENT_SECRET = Deno.env.get('GOOGLE_OAUTH_CLIENT_SECRET') || '';
 const SUPA_URL             = Deno.env.get('SUPABASE_URL')               || '';
 const SERVICE              = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')   || '';
+const SITE_URL             = Deno.env.get('SITE_URL')                   || 'http://localhost:5173';
 
-const CORS = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type',
-};
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowed = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === SITE_URL ? origin : SITE_URL;
+  return {
+    'Access-Control-Allow-Origin':  allowed,
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  };
+}
 
 serve(async (req: Request) => {
+  const CORS = getCorsHeaders(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
   try {
@@ -165,11 +176,4 @@ serve(async (req: Request) => {
 function ageKey(r: string) {
   const n = parseInt(r.split('-')[0], 10);
   return isNaN(n) ? 999 : n;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
-  });
 }

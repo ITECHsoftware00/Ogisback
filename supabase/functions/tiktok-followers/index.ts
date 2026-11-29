@@ -3,11 +3,16 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 const RAPIDAPI_KEY  = Deno.env.get('RAPIDAPI_KEY') || '';
 const RAPIDAPI_HOST = 'tiktok-api23.p.rapidapi.com';
 const BASE          = `https://${RAPIDAPI_HOST}`;
+const SITE_URL      = Deno.env.get('SITE_URL') || 'http://localhost:5173';
 
-const CORS = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type',
-};
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowed = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === SITE_URL ? origin : SITE_URL;
+  return {
+    'Access-Control-Allow-Origin':  allowed,
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  };
+}
 
 const RAPID_HEADERS = {
   'x-rapidapi-key':  RAPIDAPI_KEY,
@@ -24,6 +29,12 @@ async function ttGet(path: string, params: Record<string, string>): Promise<any>
 }
 
 serve(async (req: Request) => {
+  const CORS = getCorsHeaders(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
   try {
@@ -154,13 +165,9 @@ serve(async (req: Request) => {
 
   } catch (err) {
     console.error('[tiktok-followers] error:', err);
-    return json({ error: String(err) }, 500);
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
+    });
   }
 });
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
-  });
-}

@@ -1,7 +1,19 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+const SITE_URL = Deno.env.get('SITE_URL') || 'http://localhost:5173';
+
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowed = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === SITE_URL ? origin : SITE_URL;
+  return {
+    'Access-Control-Allow-Origin': allowed,
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+    'Content-Type': 'application/json',
+  };
+}
+
 Deno.serve(async req => {
-  const headers = { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info', 'Content-Type':'application/json' };
+  const headers = getCorsHeaders(req);
   const reply = (status:number, value:unknown) => new Response(JSON.stringify(value),{status,headers});
   if (req.method === 'OPTIONS') return reply(200,{});
   if (req.method !== 'POST') return reply(405,{error:'Use the hire form to place an order.'});

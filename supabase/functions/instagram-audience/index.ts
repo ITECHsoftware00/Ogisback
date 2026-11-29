@@ -4,20 +4,31 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const GRAPH     = 'https://graph.facebook.com/v19.0';
 const SUPA_URL  = Deno.env.get('SUPABASE_URL')                 || '';
 const SERVICE   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')    || '';
+const SITE_URL  = Deno.env.get('SITE_URL')                     || 'http://localhost:5173';
 
-const CORS = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type',
-};
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowed = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === SITE_URL ? origin : SITE_URL;
+  return {
+    'Access-Control-Allow-Origin':  allowed,
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  };
+}
 
 serve(async (req: Request) => {
+  const CORS = getCorsHeaders(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
   try {
-    const token = req.headers.get('Authorization')?.replace(/^Bearer /i, '');
-    if (!token) return json({ error: 'Sign in to connect your account.' }, 401);
+    const authToken = req.headers.get('Authorization')?.replace(/^Bearer /i, '');
+    if (!authToken) return json({ error: 'Sign in to connect your account.' }, 401);
     const authClient = createClient(SUPA_URL, SERVICE, { auth: { persistSession: false } });
-    const { data: { user }, error: authError } = await authClient.auth.getUser(token);
+    const { data: { user }, error: authError } = await authClient.auth.getUser(authToken);
     if (authError || !user) return json({ error: 'Your session has expired.' }, 401);
     const userId = user.id;
 
@@ -117,11 +128,4 @@ function reshapeAgeGender(obj: Record<string, number>) {
 function ageKey(r: string) {
   const n = parseInt(r.split('-')[0], 10);
   return isNaN(n) ? 999 : n;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
-  });
 }
