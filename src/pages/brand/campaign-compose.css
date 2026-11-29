@@ -1,0 +1,25 @@
+
+.campaign-compose { max-width: 1060px; margin: 0 auto; color: var(--market-text, #382b34); padding: 16px 0 72px; }
+.campaign-intro { padding-bottom: 28px; border-bottom: 1px solid var(--market-rule,#d8cfc6); }
+.campaign-intro h1 { font: 500 clamp(36px,5vw,58px)/1.06 Georgia,serif; letter-spacing: -.045em; }
+.campaign-intro p { margin-top: 10px; color: var(--market-muted,#70616a); }
+.campaign-columns { display: grid; grid-template-columns: minmax(180px, .36fr) minmax(0,1fr); gap: clamp(18px,4vw,52px); margin-top: 28px; align-items: start; }
+.campaign-steps { display: grid; gap: 5px; }
+.campaign-steps button { display: flex; align-items: center; gap: 10px; padding: 10px; font-size: 14px; text-align: left; border-radius: 8px; }
+.campaign-steps button span { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--market-rule,#d5c9c1); border-radius: 50%; font-size: 12px; flex-shrink: 0; }
+.campaign-steps [aria-current] { background: var(--market-sand,#eee4d8); font-weight: 700; }
+.campaign-steps [aria-current] span, .campaign-sheet .btn-brand, .campaign-sheet button[aria-pressed=true] { background: var(--market-action,#41303e); color: var(--market-action-ink,#fffaf3); border-color: transparent; }
+.campaign-sheet { border: 1px solid var(--market-rule,#ded4cb); background: var(--market-paper,#fffdf9); border-radius: 16px; padding: clamp(18px,3vw,40px); min-width: 0; overflow-wrap: anywhere; }
+.campaign-sheet > h2 { font: 500 30px/1.2 Georgia,serif; margin-bottom: 24px; }
+.campaign-sheet .card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.campaign-sheet .card + .card { margin-top: 22px; }
+.campaign-sheet .input { background: var(--market-paper,#fffdf9); color: inherit; border: 1px solid var(--market-rule,#d5c9c1); border-radius: 8px; }
+.campaign-sheet .label,.campaign-sheet button[aria-pressed=false] { color: inherit; }
+.campaign-sheet > div:last-child { border-top: 1px solid var(--market-rule,#ded4cb); padding-top: 18px; justify-content: flex-end; }
+.campaign-sheet .btn-brand { flex: initial; min-width: 132px; border-radius: 8px; }
+.campaign-compose :is(button,input,textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media(max-width:760px) {
+ .campaign-columns { grid-template-columns: minmax(0,1fr); gap: 16px; margin-top: 18px; }
+ .campaign-steps { grid-template-columns: repeat(4,minmax(0,1fr)); }
+ .campaign-steps button { flex-direction: column; text-align: center; font-size: 11px; line-height: 1.2; padding: 7px 2px; }
+}

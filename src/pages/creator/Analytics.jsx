@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { TrendingUp, Eye, Heart, MessageCircle, Users, BarChart3, MapPin } from 'lucide-react';
+import { TrendingUp, Eye, Heart, MessageCircle, Users, BarChart3 } from 'lucide-react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import StatCard from '../../components/ui/StatCard';
 import SEO from '../../components/SEO';
@@ -14,7 +14,6 @@ import DonutChart from '../../components/ui/DonutChart';
 import AudienceInsightsCard from '../../components/AudienceInsightsCard';
 
 const PLATFORM_COLORS = { Instagram: '#E1306C', TikTok: '#010101', YouTube: '#FF0000' };
-const LOCATION_COLORS = ['#EC4899', '#7C3AED', '#0D9488', '#F59E0B', '#3B82F6'];
 const ENG_COLORS      = { Instagram: '#E1306C', TikTok: '#111827', YouTube: '#EF4444' };
 
 const InstagramIcon = () => (
@@ -44,8 +43,6 @@ export default function CreatorAnalytics() {
   const [loading, setLoading]       = useState(true);
   const [ytStats, setYtStats]       = useState(null);
   const [apiErrors, setApiErrors]   = useState({});
-  const [locationTab, setLocationTab]   = useState(null);
-  const [hoveredAudSeg, setHoveredAudSeg] = useState(null);
   const [hoveredEngSeg, setHoveredEngSeg] = useState(null);
 
   useEffect(() => {
@@ -125,33 +122,6 @@ export default function CreatorAnalytics() {
     .filter(p => p.followers > 0)
     .map(p => ({ platform: p.name, rate: p.engagement }));
 
-  const locationData = analytics?.audience_locations || [];
-
-  // Country code → name helper
-  const regionNames = typeof Intl !== 'undefined' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
-  const toCountryName = (code) => {
-    if (!code || !regionNames) return code;
-    try { return regionNames.of(code.toUpperCase()) || code; } catch { return code; }
-  };
-
-  // Build per-platform audience location data
-  const igLocation = igData?.profile?.cityName
-    ? [{ label: igData.profile.cityName, source: 'Instagram', percent: 100, isSingle: true }]
-    : igData?.profile?.countryCode
-    ? [{ label: toCountryName(igData.profile.countryCode), source: 'Instagram', percent: 100, isSingle: true }]
-    : [];
-
-  const ttLocations = locationData.map(d => ({
-    label:   d.city || d.country || d.region || 'Unknown',
-    percent: Number(d.percent) || 0,
-    source:  'TikTok',
-  }));
-  const ttMax = ttLocations.length > 0 ? Math.max(...ttLocations.map(d => d.percent)) : 1;
-
-  const ttDonutData = ttLocations.slice(0, 5).map((d, i) => ({
-    label: d.label, value: d.percent, color: LOCATION_COLORS[i],
-  }));
-
   const connectedPlatforms = platforms.filter(p => p.followers > 0 || p.handle);
   const engDonutData = connectedPlatforms.map(p => ({
     label: p.name,
@@ -163,27 +133,6 @@ export default function CreatorAnalytics() {
     if (!c.length) return null;
     return (c.reduce((s, p) => s + (parseFloat(p.engagement) || 0), 0) / c.length).toFixed(2);
   })();
-
-  const ytLocation  = ytStats?.country
-    ? [{ label: toCountryName(ytStats.country), source: 'YouTube', percent: 100, isSingle: true }]
-    : [];
-
-  // Active platform tab state
-  const allLocationPlatforms = [
-    ...(ttLocations.length > 0 ? ['TikTok']    : []),
-    ...(ytLocation.length  > 0 ? ['YouTube']   : []),
-    ...(igLocation.length  > 0 ? ['Instagram'] : []),
-  ];
-
-  // Auto-select best location tab when data arrives; reset if active tab loses data
-  useEffect(() => {
-    if (locationTab && allLocationPlatforms.includes(locationTab)) return;
-    if (ttLocations.length > 0) { setLocationTab('TikTok');    return; }
-    if (ytStats?.country)       { setLocationTab('YouTube');   return; }
-    if (igLocation.length > 0)  { setLocationTab('Instagram'); return; }
-    setLocationTab(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttLocations.length, ytStats?.country, igLocation.length, locationTab]);
 
   if (loading) {
     return (
@@ -261,29 +210,6 @@ export default function CreatorAnalytics() {
               </div>
             </div>
 
-            {/* Platform-specific audience data */}
-            {p.name === 'TikTok' && locationData.length > 0 && (
-              <div className="mt-4 pt-3 border-t border-white/20">
-                <p className="text-white/60 text-[10px] uppercase tracking-wide mb-2">Audience Countries</p>
-                <div className="space-y-1.5">
-                  {locationData.slice(0, 3).map(d => {
-                    const label = d.city || d.country || d.region || 'Unknown';
-                    const pct   = d.percent;
-                    return (
-                      <div key={label} className="flex items-center gap-2">
-                        <span className="text-white/80 text-xs flex-1 truncate">{label}</span>
-                        <div className="flex items-center gap-1.5 flex-shrink-0">
-                          <div className="w-16 h-1 bg-white/20 rounded-full overflow-hidden">
-                            <div className="h-full bg-white/70 rounded-full" style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="text-white/70 text-[10px] w-7 text-right">{pct}%</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
             {p.name === 'Instagram' && igData?.profile && (
               <div className="mt-4 pt-3 border-t border-white/20">
                 <p className="text-white/60 text-[10px] uppercase tracking-wide mb-2">Account Info</p>
@@ -394,148 +320,6 @@ export default function CreatorAnalytics() {
           </div>
         </div>
 
-        {/* Audience Locations — Multi-platform */}
-        <div className="card p-6 relative overflow-hidden">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="section-title flex items-center gap-2 mb-0">
-              <MapPin size={16} className="text-primary" />Audience Locations
-            </h2>
-            {/* Platform tabs */}
-            {allLocationPlatforms.length > 1 && (
-              <div className="flex gap-1">
-                {allLocationPlatforms.map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setLocationTab(p)}
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all duration-150 ${
-                      locationTab === p
-                        ? 'bg-primary text-white shadow-sm'
-                        : 'bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/15'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* TikTok audience countries — donut chart */}
-          {locationTab === 'TikTok' && ttLocations.length > 0 && (
-            <div className="flex gap-5 items-center">
-              {/* Donut */}
-              <div className="relative flex-shrink-0" style={{ width: 160, height: 160 }}>
-                <DonutChart
-                  data={ttDonutData}
-                  size={160}
-                  thickness={26}
-                  onHover={setHoveredAudSeg}
-                  hoveredIdx={hoveredAudSeg}
-                />
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  {hoveredAudSeg !== null && ttDonutData[hoveredAudSeg] ? (
-                    <>
-                      <span className="text-xl font-black leading-none" style={{ color: ttDonutData[hoveredAudSeg].color }}>
-                        {ttDonutData[hoveredAudSeg].value}%
-                      </span>
-                      <span className="text-[9px] text-gray-400 text-center leading-tight mt-1 max-w-[64px] truncate">
-                        {ttDonutData[hoveredAudSeg].label}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-xl font-black text-gray-800 dark:text-gray-200 leading-none">{ttDonutData.length}</span>
-                      <span className="text-[9px] text-gray-400 uppercase tracking-wide mt-1">countries</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Legend */}
-              <div className="flex-1 space-y-2.5">
-                {ttDonutData.map((d, i) => (
-                  <div
-                    key={d.label + i}
-                    className="flex items-center gap-2.5 cursor-default"
-                    onMouseEnter={() => setHoveredAudSeg(i)}
-                    onMouseLeave={() => setHoveredAudSeg(null)}
-                  >
-                    <div className="w-2.5 h-2.5 rounded-full flex-shrink-0 transition-transform duration-150"
-                      style={{ background: d.color, transform: hoveredAudSeg === i ? 'scale(1.5)' : 'scale(1)' }} />
-                    <span className="text-xs text-gray-700 dark:text-gray-300 flex-1 truncate">{d.label}</span>
-                    <span className="text-xs font-bold tabular-nums flex-shrink-0" style={{ color: d.color }}>{d.value}%</span>
-                  </div>
-                ))}
-                <p className="text-[10px] text-gray-400 pt-2 border-t border-gray-100 dark:border-white/10">
-                  TikTok follower data · Sync in Profile Settings
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* YouTube channel country — live */}
-          {locationTab === 'YouTube' && ytLocation.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-3"
-            >
-              {/* Channel info row */}
-              {ytStats?.channelTitle && (
-                <div className="flex items-center gap-3 mb-1">
-                  <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0 text-red-500">
-                    <YouTubeIcon />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">{ytStats.channelTitle}</p>
-                    <p className="text-[11px] text-gray-400">{formatNumber(ytStats.subscribers || 0)} subscribers</p>
-                  </div>
-                  <span className="text-[10px] font-bold text-green-600 bg-green-50 dark:bg-green-900/20 dark:text-green-400 px-2 py-0.5 rounded-full flex-shrink-0">● Live</span>
-                </div>
-              )}
-              {/* Country card */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30">
-                <div className="flex-1">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Channel Country</p>
-                  <p className="text-2xl font-black text-gray-900 dark:text-gray-100">{ytLocation[0].label}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-gray-400 mb-1">Total Views</p>
-                  <p className="text-lg font-bold text-red-500">{formatNumber(ytStats?.views || 0)}</p>
-                </div>
-              </div>
-              <p className="text-[10px] text-gray-400 pt-1">
-                City-level audience data requires YouTube Analytics OAuth — coming soon.
-              </p>
-            </motion.div>
-          )}
-
-          {/* Instagram creator location — live from profile */}
-          {locationTab === 'Instagram' && igLocation.length > 0 && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-pink-50 dark:bg-pink-900/10 border border-pink-100 dark:border-pink-900/30">
-                <div className="w-10 h-10 rounded-full bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0">
-                  <InstagramIcon />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{igLocation[0].label}</p>
-                  <p className="text-xs text-gray-500">Creator location · Live from Instagram</p>
-                </div>
-                <span className="ml-auto text-[10px] font-bold text-green-600 bg-green-50 dark:bg-green-900/20 dark:text-green-400 px-2 py-0.5 rounded-full">● Live</span>
-              </div>
-            </motion.div>
-          )}
-
-          {/* No data at all */}
-          {allLocationPlatforms.length === 0 && (
-            <div className="h-44 flex flex-col items-center justify-center gap-2">
-              <MapPin size={32} className="text-gray-200 dark:text-gray-700" />
-              <p className="text-sm text-gray-400 text-center">
-                Connect a platform in Profile Settings<br/>to see real audience location data
-              </p>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* ── Audience Insights (unified multi-platform) ── */}

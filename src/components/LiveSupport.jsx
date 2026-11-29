@@ -43,7 +43,7 @@ const KNOWLEDGE_BASE = [
   },
   {
     keywords: ['subscription', 'plan', 'upgrade', 'mini', 'max', 'free plan', 'pricing'],
-    response: 'OgisBack has 3 plans 📋\n• Free — 20% platform fee, 5 posts/mo\n• Mini ($49/mo) — 18% fee, 50 posts, live chat support\n• Max ($149/mo) — 15% fee, unlimited posts, dedicated account manager + AI bargain agent\n\nAll paid plans start with a 7-day free trial!',
+    response: 'Creator memberships are Free or $5 per month. Creators set their own service rates.',
   },
   {
     keywords: ['profile', 'edit profile', 'bio', 'avatar', 'photo', 'setup', 'complete', 'verify', 'verified'],
@@ -128,7 +128,7 @@ function findResponse(text) {
 }
 
 export default function LiveSupport() {
-  const { isLoggedIn, plan, user } = useAuth();
+  const { isLoggedIn, plan, user, activeRole } = useAuth();
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [messages, setMessages] = useState([
@@ -177,10 +177,10 @@ export default function LiveSupport() {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setOpen(true)}
-            className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-gradient-to-br ${supportColor} text-white shadow-2xl font-semibold text-sm`}
+            className="support-launcher" aria-label={supportLabel} title={supportLabel}
           >
             {plan === 'max' ? <Headphones size={18} /> : <MessageCircle size={18} />}
-            {supportLabel}
+            <span className="support-launcher-label">{supportLabel}</span>
             {plan !== 'free' && (
               <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
             )}
@@ -195,7 +195,7 @@ export default function LiveSupport() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: minimized ? 0.95 : 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 right-6 z-50 w-[340px] shadow-2xl rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111118]"
+            className="support-chat-panel fixed bottom-4 right-4 z-[60] w-[min(340px,calc(100vw-2rem))] shadow-2xl rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111118]"
           >
             {/* Header */}
             <div className={`bg-gradient-to-r ${supportColor} p-4 flex items-center justify-between`}>
@@ -226,7 +226,7 @@ export default function LiveSupport() {
             {!minimized && (
               <>
                 {/* Plan upgrade nudge for free users */}
-                {plan === 'free' && (
+                {activeRole === 'creator' && plan === 'free' && (
                   <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-100 dark:border-amber-800 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Crown size={14} className="text-amber-500 flex-shrink-0" />

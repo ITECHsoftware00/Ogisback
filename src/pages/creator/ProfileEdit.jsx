@@ -1,3 +1,4 @@
+import { platformHandle } from '../../lib/platformHandle';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -173,8 +174,13 @@ export default function CreatorProfileEdit() {
   const [igBusinessId, setIgBusinessId] = useState(null);
   const [ytRefreshToken, setYtRefreshToken] = useState(null);
 
-  const syncYouTube = async (e) => {
-    const handle = (e?.target?.value ?? form.youtube)?.trim();
+  function checkedHandle(platform) {
+    const handle = platformHandle(platform, form[platform]);
+    if (!handle) toast.error('Enter the exact @username or paste the profile link. Usernames cannot contain spaces.');
+    return handle;
+  }
+  const syncYouTube = async () => {
+    const handle = checkedHandle('youtube');
     if (!handle) return;
     setSyncingYT(true);
     try {
@@ -211,8 +217,8 @@ export default function CreatorProfileEdit() {
   };
 
   const syncInstagram = async () => {
-    const handle = form.instagram?.trim();
-    if (!handle) { toast.error('Enter your Instagram handle first'); return; }
+    const handle = checkedHandle('instagram');
+    if (!handle) return;
     setSyncingIG(true);
     try {
       const data = await fetchInstagramProfile(handle);
@@ -238,15 +244,15 @@ export default function CreatorProfileEdit() {
       const isCredit = err.message?.includes('402') || err.message?.toLowerCase().includes('credit') || err.message?.toLowerCase().includes('payment');
       toast.error(isCredit
         ? 'Instagram API credits exhausted. Your saved data is still shown.'
-        : `Instagram sync failed: ${err.message}`
+        : `Instagram couldn’t load that profile. Check the exact username and try again.`
       );
     }
     setSyncingIG(false);
   };
 
   const syncTikTok = async () => {
-    const handle = form.tiktok?.trim();
-    if (!handle) { toast.error('Enter your TikTok handle first'); return; }
+    const handle = checkedHandle('tiktok');
+    if (!handle) return;
     setSyncingTT(true);
     try {
       const data = await fetchTikTokFollowers({ handle });
@@ -312,7 +318,7 @@ export default function CreatorProfileEdit() {
       const isNotFound = msg.includes('404') || msg.toLowerCase().includes('not found');
       toast.error(isNotFound
         ? `TikTok account @${form.tiktok?.replace(/^@/, '')} not found. Check the handle.`
-        : `TikTok sync failed: ${msg}`);
+        : `TikTok couldn’t load that account. Check the username and try again.`);
     }
     setSyncingTT(false);
   };
@@ -422,6 +428,9 @@ export default function CreatorProfileEdit() {
     if (!form.name.trim()) { toast.error('Display name is required'); return; }
     if (!form.bio.trim()) { toast.error('A bio is required — brands read it before reaching out'); return; }
     if (form.niche.length === 0) { toast.error('Select at least one content niche'); return; }
+    for (const platform of ['instagram','youtube','tiktok']) {
+      if (form[platform]?.trim() && !checkedHandle(platform)) return;
+    }
     setSaving(true);
     try {
       const validLocations = form.audienceLocations.filter(l => (l.city || l.country) && l.percent);
@@ -431,9 +440,9 @@ export default function CreatorProfileEdit() {
         location: form.location || null,
         website: form.website || null,
         niche: form.niche,
-        instagram: form.instagram || null,
-        tiktok: form.tiktok || null,
-        youtube: form.youtube || null,
+        instagram: platformHandle('instagram', form.instagram) || null,
+        tiktok: platformHandle('tiktok', form.tiktok) || null,
+        youtube: platformHandle('youtube', form.youtube) || null,
         instagram_followers: parseInt(form.instagramFollowers) || 0,
         tiktok_followers: parseInt(form.tiktokFollowers) || 0,
         youtube_followers: parseInt(form.youtubeFollowers) || 0,
@@ -805,7 +814,7 @@ export default function CreatorProfileEdit() {
                       <input
                         value={form[p.key]}
                         onChange={e => update(p.key, e.target.value)}
-                        onBlur={p.key === 'youtube' ? syncYouTube : undefined}
+                        
                         placeholder={p.placeholder}
                         className="input pl-8 text-sm"
                       />
@@ -865,7 +874,7 @@ export default function CreatorProfileEdit() {
               <Globe size={16} className="text-primary" />Connect Platforms
             </h2>
             <p className="text-xs text-gray-400 mt-1">
-              One-click OAuth connections unlock audience insights, auto-sync follower counts, and verify your accounts to brands.
+              Connect an account to import its available analytics.
             </p>
           </div>
           <div className="space-y-3">
@@ -878,9 +887,9 @@ export default function CreatorProfileEdit() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">Facebook & Instagram Business</p>
-                <p className="text-xs text-gray-400 mt-0.5">Unlocks audience demographics, city-level insights, and auto-syncs follower counts.</p>
+                <p className="text-xs text-gray-400 mt-0.5">{import.meta.env.VITE_FACEBOOK_APP_ID ? 'Connect the Facebook Page linked to your professional Instagram account.' : 'Facebook connection needs setup. You can still enter your Instagram handle above.'}</p>
               </div>
-              <button
+              <button disabled={!import.meta.env.VITE_FACEBOOK_APP_ID}
                 onClick={() => {
                   const url = getFacebookAuthUrl(`${window.location.origin}/auth/facebook`);
                   window.location.href = url;
@@ -888,7 +897,7 @@ export default function CreatorProfileEdit() {
                 className="btn btn-sm bg-[#1877F2] hover:bg-[#1565C0] text-white flex-shrink-0 gap-1.5"
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" /></svg>
-                Connect
+                {import.meta.env.VITE_FACEBOOK_APP_ID ? 'Connect' : 'Setup required'}
               </button>
             </div>
 
@@ -904,7 +913,7 @@ export default function CreatorProfileEdit() {
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">YouTube Analytics</p>
                 <p className="text-xs text-gray-400 mt-0.5">Connects via Google OAuth to pull country demographics, age/gender data, and real subscriber counts.</p>
               </div>
-              <button
+              <button disabled={!import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID}
                 onClick={() => {
                   const url = getYouTubeAnalyticsAuthUrl(`${window.location.origin}/auth/youtube`);
                   window.location.href = url;
@@ -915,7 +924,7 @@ export default function CreatorProfileEdit() {
                   <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.95C18.88 4 12 4 12 4s-6.88 0-8.59.47A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58a2.78 2.78 0 0 0 1.95 1.95C5.12 20 12 20 12 20s6.88 0 8.59-.47a2.78 2.78 0 0 0 1.95-1.95A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z" />
                   <polygon points="9.75,15.02 15.5,12 9.75,8.98" fill="white" />
                 </svg>
-                Connect
+                {import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID ? 'Connect' : 'Setup required'}
               </button>
             </div>
 
@@ -930,13 +939,13 @@ export default function CreatorProfileEdit() {
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">TikTok</p>
                 <p className="text-xs text-gray-400 mt-0.5">OAuth connection to verify your account and auto-sync follower counts.</p>
               </div>
-              <button
+              <button 
                 onClick={async () => {
                   try {
                     const url = await getTikTokAuthUrl(`${window.location.origin}/auth/tiktok`);
                     window.location.href = url;
                   } catch (err) {
-                    toast.error('Could not start TikTok connection. Check your client key.');
+                    toast.error(err.message || 'Could not start the TikTok connection.');
                   }
                 }}
                 className="btn btn-sm bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-200 text-white dark:text-gray-900 flex-shrink-0 gap-1.5"
@@ -1030,17 +1039,7 @@ export default function CreatorProfileEdit() {
               <div key={r.key} className="form-group">
                 <label className="label">{r.label}</label>
                 <p className="text-xs text-gray-400 mb-1.5">{r.desc}</p>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-medium text-sm">$</span>
-                  <input
-                    type="number"
-                    value={form[r.key]}
-                    onChange={e => update(r.key, e.target.value)}
-                    placeholder="0"
-                    min="0"
-                    className="input pl-7"
-                  />
-                </div>
+                <input type="number" min="0.01" step="0.01" placeholder="Not offered" className="input" aria-label={r.label + ' price'} value={form[r.key]} onChange={e => update(r.key,e.target.value)} />
               </div>
             ))}
           </div>

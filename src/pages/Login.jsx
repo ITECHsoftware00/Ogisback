@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import SEO from '../components/SEO';
-import { motion } from 'framer-motion';
-import toast from 'react-hot-toast';
+import Logo from '../components/Logo';
+import './social-entry.css';
 import { useAuth } from '../context/AuthContext';
 
 const GoogleIcon = () => (
@@ -14,150 +14,43 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const stats = [
-  { num: '6,000+',  label: 'Creators' },
-  { num: '$2.4M+',  label: 'Paid Out' },
-  { num: '1,200+',  label: 'Campaigns' },
-  { num: '98%',     label: 'Satisfaction' },
-];
-
-export default function Login() {
-  const { signInWithGoogle, isLoggedIn, activeRole } = useAuth();
+export default function Login({ registering = false }) {
+  const { signInWithGoogle, signInWithFacebook, signInWithInstagram, isLoggedIn, activeRole, settling, loading:authLoading } = useAuth();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(null);
-
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState('');
   useEffect(() => {
-    if (isLoggedIn) navigate(
-      activeRole === 'admin'   ? '/admin'
-      : activeRole === 'creator' ? '/creator/dashboard'
-      : '/brand/dashboard',
-      { replace: true }
-    );
-  }, [isLoggedIn]);
-
-  const handleGoogle = async () => {
-    setLoading('google');
-    try { await signInWithGoogle(); }
-    catch (err) { toast.error(err.message || 'Google sign-in failed.'); setLoading(null); }
-  };
-
-  return (
-    <div className="min-h-screen bg-gray-100 dark:bg-[#09090F] flex flex-col items-center justify-center p-4">
-      <SEO title="Sign In" noindex={true} />
-
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="w-full max-w-3xl bg-white dark:bg-[#111118] rounded-2xl shadow-2xl shadow-black/10 dark:shadow-black/40 overflow-hidden flex flex-col md:flex-row"
-      >
-        {/* ── Left panel ── */}
-        <div
-          className="relative md:w-[46%] flex-shrink-0 flex flex-col justify-between p-8 overflow-hidden"
-          style={{ background: 'linear-gradient(145deg, #1a0533 0%, #2d0a5e 40%, #1e1050 70%, #0d1a3a 100%)' }}
-        >
-          {/* Decorative blobs */}
-          <div className="absolute -top-10 -right-10 w-52 h-52 bg-violet-600/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-10 -left-10 w-44 h-44 bg-pink-600/15 rounded-full blur-3xl pointer-events-none" />
-          {/* Subtle grid */}
-          <div
-            className="absolute inset-0 opacity-[0.03] pointer-events-none"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,1) 1px,transparent 1px)', backgroundSize: '48px 48px' }}
-          />
-
-          <div className="relative z-10">
-            {/* Logo */}
-            <Link to="/" className="inline-flex items-center gap-2 mb-8">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center shadow">
-                <span className="font-bold text-white text-xs">O</span>
-              </div>
-              <span className="font-bold text-white text-sm tracking-tight">OgisBack</span>
-            </Link>
-
-            {/* Live badge */}
-            <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3 py-1.5 mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-white/70 text-xs font-medium">6,000+ creators earning today</span>
-            </div>
-
-            <h2 className="text-2xl font-extrabold text-white leading-snug mb-3 tracking-tight">
-              Where Creators<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-pink-400">
-                Meet Brands
-              </span>
-            </h2>
-
-            <p className="text-white/50 text-sm leading-relaxed mb-7">
-              The influencer marketplace built for real deals — escrow payments, direct connections, no middlemen.
-            </p>
-
-            {/* Stats grid */}
-            <div className="grid grid-cols-2 gap-2.5">
-              {stats.map(s => (
-                <div key={s.label} className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-3.5">
-                  <div className="font-extrabold text-white text-xl tracking-tight">{s.num}</div>
-                  <div className="text-white/40 text-xs mt-0.5">{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Avatars */}
-          <div className="relative z-10 flex items-center gap-3 mt-8">
-            <div className="flex">
-              {[47, 48, 49, 50, 51].map((img, i) => (
-                <img key={img} src={`https://i.pravatar.cc/36?img=${img}`} alt=""
-                  className="w-7 h-7 rounded-full border-2 border-[#1a0533] object-cover"
-                  style={{ marginLeft: i > 0 ? '-6px' : 0 }}
-                />
-              ))}
-            </div>
-            <p className="text-white/40 text-xs">Joined this week</p>
-          </div>
-        </div>
-
-        {/* ── Right panel ── */}
-        <div className="flex-1 flex flex-col justify-center p-8">
-          {/* Mobile logo */}
-          <Link to="/" className="inline-flex items-center gap-2 mb-8 md:hidden">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center">
-              <span className="font-bold text-white text-xs">O</span>
-            </div>
-            <span className="font-bold text-gray-900 dark:text-white text-sm tracking-tight">OgisBack</span>
-          </Link>
-
-          <div className="max-w-xs mx-auto w-full">
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
-              Welcome back
-            </h1>
-            <p className="text-sm text-gray-400 dark:text-gray-500 mb-7">
-              Sign in with your account
-            </p>
-
-            {/* Auth buttons */}
-            <div>
-              <motion.button
-                whileTap={{ scale: 0.985 }}
-                onClick={handleGoogle}
-                disabled={loading === 'google'}
-                className="w-full flex items-center gap-3 h-11 px-4 rounded-xl bg-white dark:bg-white/[0.06] border border-gray-200 dark:border-white/[0.1] text-gray-800 dark:text-gray-200 text-sm font-medium shadow-sm hover:bg-gray-50 dark:hover:bg-white/[0.1] disabled:opacity-50 transition-all"
-              >
-                {loading === 'google'
-                  ? <span className="w-5 h-5 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin mx-auto" />
-                  : <><GoogleIcon /><span>Continue with Google</span></>
-                }
-              </motion.button>
-            </div>
-
-            <p className="text-center text-xs text-gray-400 dark:text-gray-600 mt-6">
-              New here?{' '}
-              <Link to="/signup" className="text-violet-600 dark:text-violet-400 font-semibold hover:underline">
-                Create an account
-              </Link>
-            </p>
-          </div>
-        </div>
-      </motion.div>
+    if (isLoggedIn && !settling && !authLoading) navigate(activeRole === 'admin' ? '/admin' : activeRole === 'creator' ? '/creator/dashboard' : '/discover', {replace:true});
+  }, [isLoggedIn, activeRole, settling, authLoading, navigate]);
+  useEffect(() => {
+    const restore = () => setPending('');
+    window.addEventListener('pageshow',restore);
+    return () => window.removeEventListener('pageshow',restore);
+  }, []);
+  async function start(provider, authenticate) {
+    setPending(provider);
+    setError('');
+    try { await authenticate(); }
+    catch { setError(provider + ' could not start. Try again or choose another provider.'); setPending(''); }
+  }
+  const providers = [
+    ['Google', signInWithGoogle, <GoogleIcon/>],
+    ['Instagram', signInWithInstagram, <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="1"/></svg>],
+    ['Facebook', signInWithFacebook, <b className="social-facebook">f</b>],
+  ];
+  return <main className="social-entry">
+    <SEO title={registering ? 'Create an account' : 'Sign in'} noindex/>
+    <div className="social-card">
+      <div className="social-photo"><img src="/landing-creator.jpg" alt=""/></div>
+      <section><Link to="/" aria-label="OgisBack home"><Logo/></Link>
+        <h1>{registering ? 'Create your account.' : 'Welcome back.'}</h1>
+        <p>{registering ? 'Join OgisBack to discover creators and start a collaboration.' : 'Choose how to sign in to OgisBack.'}</p>
+        <div className="social-list">{providers.map(([name,authenticate,icon])=><button key={name} disabled={!authenticate || !!pending} onClick={()=>start(name,authenticate)}>
+          <span aria-hidden="true">{icon}</span>{pending === name ? 'Opening ' + name + '…' : 'Continue with ' + name}{!authenticate && <small>Coming soon</small>}
+        </button>)}</div>
+        {error && <p role="alert">{error}</p>}
+        <p className="social-switch">{registering ? 'Already have an account?' : 'New to OgisBack?'} <Link to={registering ? '/login' : '/signup'}>{registering ? 'Sign in' : 'Create an account'}</Link></p>
+      </section>
     </div>
-  );
+  </main>;
 }

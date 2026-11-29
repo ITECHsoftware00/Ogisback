@@ -266,7 +266,7 @@ export default function FollowingPage() {
                   <p className="text-sm text-gray-500 mb-5">
                     {search ? 'Try a different search.' : 'Follow creators to see their content and updates here.'}
                   </p>
-                  <Link to="/explore" className="btn btn-brand btn-md">Browse Creators</Link>
+                  <Link to="/discover" className="btn btn-brand btn-md">Browse Creators</Link>
                 </div>
               ) : (
                 filteredFollowing.map((c, i) => (

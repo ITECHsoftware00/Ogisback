@@ -44,12 +44,38 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { priceId, planId, billingCycle, role } = await req.json();
+    const { planId, billingCycle = 'monthly', role } = await req.json();
 
-    if (!priceId || !planId) {
-      return new Response(JSON.stringify({ error: 'Missing required fields' }), {
+    if (!planId || !role) {
+      return new Response(JSON.stringify({ error: 'Missing required fields: planId and role' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    const label = `${role} · ${planId} · ${billingCycle}`;
+
+    // Resolve the price server-side. Trusting a client-supplied priceId would
+    // let a caller pair a cheap Stripe price with plan=max in the metadata.
+    const { data: priceRow, error: priceError } = await supabaseUser
+      .from('stripe_prices')
+      .select('price_id')
+      .eq('role', role)
+      .eq('plan', planId)
+      .eq('billing', billingCycle)
+      .maybeSingle();
+
+    if (priceError) throw priceError;
+
+    const priceId: string | undefined = priceRow?.price_id;
+
+    // Seeded rows ship with placeholders like `price_xxx`; Stripe answers those
+    // with "No such price", which used to surface as a meaningless 500.
+    if (!priceId || !/^price_[A-Za-z0-9]{16,}$/.test(priceId)) {
+      return new Response(JSON.stringify({
+        error: priceId
+          ? `Stripe price for ${label} is still the placeholder "${priceId}". Set stripe_prices.price_id to a real Stripe price ID.`
+          : `No Stripe price configured for ${label}. Add a row to the stripe_prices table.`,
+      }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Use verified identity — never the request body userId
@@ -85,8 +111,11 @@ Deno.serve(async (req) => {
     });
   } catch (err) {
     console.error('Checkout error:', err);
+    // Bad Stripe input (unknown price, bad customer) is a configuration problem,
+    // not a server crash — report it as 400 so the client can show the reason.
+    const status = err?.type === 'StripeInvalidRequestError' || err?.code === 'resource_missing' ? 400 : 500;
     return new Response(JSON.stringify({ error: err.message }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });

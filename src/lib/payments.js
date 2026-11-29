@@ -1,30 +1,53 @@
 import { supabase } from '../supabaseClient';
 
-export const STRIPE_PRICES = {
-  creator: {
-    mini: { monthly: 'price_creator_mini_monthly', annual: 'price_creator_mini_annual' },
-    max:  { monthly: 'price_creator_max_monthly',  annual: 'price_creator_max_annual'  },
-  },
-  brand: {
-    mini: { monthly: 'price_brand_mini_monthly', annual: 'price_brand_mini_annual' },
-    max:  { monthly: 'price_brand_max_monthly',  annual: 'price_brand_max_annual'  },
-  },
-};
+/**
+ * `functions.invoke` only puts the HTTP status in error.message ("Edge Function
+ * returned a non-2xx status code"); the JSON body our functions actually write
+ * lives on error.context. Without reading it the user sees a meaningless toast.
+ */
+async function edgeFunctionError(error, fallback) {
+  const response = error?.context;
+  if (response && typeof response.json === 'function') {
+    try {
+      const body = await response.json();
+      if (body?.error) return new Error(body.error);
+    } catch {
+      // Body wasn't JSON — fall through to the generic message
+    }
+  }
+  return new Error(error?.message || fallback);
+}
+
+// Live Stripe price IDs are `price_` + a long base62 id. Seeded placeholders
+// (`price_xxx`, `price_brand_max_monthly`) never match and must not be sent —
+// Stripe answers them with "No such price", which surfaces as a mystery 500.
+const REAL_PRICE_ID = /^price_[A-Za-z0-9]{16,}$/;
+
+function requireRealPriceId(priceId, role, planId, billingCycle) {
+  const label = `${role} · ${planId} · ${billingCycle}`;
+  if (!priceId) {
+    throw new Error(`No Stripe price configured for ${label}. Add a row to the stripe_prices table.`);
+  }
+  if (!REAL_PRICE_ID.test(priceId)) {
+    throw new Error(
+      `The Stripe price for ${label} is still the placeholder "${priceId}". ` +
+      'Create the price in the Stripe dashboard, then set stripe_prices.price_id to the real ID.'
+    );
+  }
+}
 
 export async function startSubscriptionCheckout({ userId, userEmail, role, planId, billingCycle }) {
   if (planId === 'free') throw new Error('Cannot checkout for free plan');
 
-  let priceId = await getPriceId(role, planId, billingCycle);
-  if (!priceId) priceId = STRIPE_PRICES[role]?.[planId]?.[billingCycle];
-  if (!priceId) throw new Error(`Unknown plan: ${role} ${planId} ${billingCycle}`);
+  const priceId = await getPriceId(role, planId, billingCycle);
+  requireRealPriceId(priceId, role, planId, billingCycle);
 
   const { data, error } = await supabase.functions.invoke('create-checkout-session', {
     body: { priceId, userId, userEmail, planId, billingCycle, role },
   });
 
-  // Surface the real Stripe/server error from the response body
-  const msg = data?.error || error?.message || 'Checkout session creation failed';
-  if (error || data?.error) throw new Error(msg);
+  if (error) throw await edgeFunctionError(error, 'Checkout session creation failed');
+  if (data?.error) throw new Error(data.error);
   if (!data?.url) throw new Error('No checkout URL returned');
 
   window.location.href = data.url;
@@ -34,8 +57,8 @@ export async function openCustomerPortal(userId) {
   const { data, error } = await supabase.functions.invoke('create-portal-session', {
     body: { userId },
   });
-  const msg = data?.error || error?.message || 'Failed to open portal';
-  if (error || data?.error) throw new Error(msg);
+  if (error) throw await edgeFunctionError(error, 'Failed to open billing portal');
+  if (data?.error) throw new Error(data.error);
   if (data?.url) window.location.href = data.url;
 }
 
@@ -60,7 +83,7 @@ export async function cancelSubscription(userId) {
   const { error } = await supabase.functions.invoke('cancel-subscription', {
     body: { subscriptionId: sub.stripe_subscription_id, userId },
   });
-  if (error) throw new Error(error.message);
+  if (error) throw await edgeFunctionError(error, 'Could not cancel subscription');
 }
 
 export async function getWalletTransactions(userId, limit = 30) {
@@ -139,11 +162,8 @@ export async function createEscrow({ orderId, brandId, creatorId, amount, feeRat
     orderId,
   });
 
-  await supabase
-    .from('creator_profiles')
-    .update({ pending_balance: supabase.raw('pending_balance + ' + amount) })
-    .eq('id', creatorId);
-
+  // Pending balance is credited by the escrow_pending_credit trigger on INSERT —
+  // a brand session cannot update another user's creator_profiles row under RLS.
   return data;
 }
 
@@ -175,11 +195,19 @@ export async function submitWithdrawal({ creatorId, amount, method, accountDetai
     .single();
   if (error) throw error;
 
-  // Deduct from wallet immediately (optimistic — admin can refund if needed)
-  await supabase
-    .from('creator_profiles')
-    .update({ wallet_balance: supabase.raw(`wallet_balance - ${amount}`) })
-    .eq('id', creatorId);
+  // Deduct from wallet immediately (optimistic — admin can refund if needed).
+  // The RPC re-checks the balance under a row lock so a double submit can't
+  // push the wallet negative.
+  const { error: debitError } = await supabase.rpc('debit_creator_wallet', {
+    p_creator_id: creatorId,
+    p_amount: amount,
+  });
+  if (debitError) {
+    // Roll back the pending request so a failed debit can't leave a withdrawal
+    // row that no one is ever going to pay out or see as debited.
+    await supabase.from('withdrawals').delete().eq('id', withdrawal.id);
+    throw debitError;
+  }
 
   await logWalletTransaction({
     userId: creatorId,
@@ -209,8 +237,8 @@ export async function startWalletTopUp({ userId, userEmail, amount }) {
     body: { userId, userEmail, amount: parseFloat(amount) },
   });
 
-  const msg = data?.error || error?.message || 'Failed to create top-up session';
-  if (error || data?.error) throw new Error(msg);
+  if (error) throw await edgeFunctionError(error, 'Failed to create top-up session');
+  if (data?.error) throw new Error(data.error);
   if (!data?.url) throw new Error('No checkout URL returned');
 
   window.location.href = data.url;
@@ -258,4 +286,15 @@ export function getCreatorFeeRate(plan) {
 
 export function getBrandFeeRate(plan) {
   return { free: 0.20, mini: 0.15, max: 0.10 }[plan] ?? 0.20;
+}
+
+export async function fundHire(request) {
+  const {data,error} = await supabase.functions.invoke('fund-hire',{body:request});
+  if (error) {
+    let reason;
+    try { reason = (await error.context?.json())?.error; } catch { /* transport failure */ }
+    throw new Error(typeof reason === 'string' ? reason : 'We couldn’t confirm funding. Check Orders before trying again.');
+  }
+  if (!data?.orderId) throw new Error('Check Orders to confirm whether your proposal went through.');
+  return data.orderId;
 }

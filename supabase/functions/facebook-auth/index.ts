@@ -6,17 +6,35 @@ const APP_SECRET = Deno.env.get('FACEBOOK_APP_SECRET')    || '';
 const SUPA_URL   = Deno.env.get('SUPABASE_URL')           || '';
 const SERVICE    = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const GRAPH      = 'https://graph.facebook.com/v19.0';
+const SITE_URL   = Deno.env.get('SITE_URL')               || 'http://localhost:5173';
 
-const CORS = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type',
-};
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowed = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === SITE_URL ? origin : SITE_URL;
+  return {
+    'Access-Control-Allow-Origin': allowed,
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+  };
+}
 
 serve(async (req) => {
+  const CORS = getCorsHeaders(req);
+  function json(body: unknown, status = 200) {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
+  }
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
   try {
-    const { code, redirectUri, userId } = await req.json();
+    const token = req.headers.get('Authorization')?.replace(/^Bearer /i, '');
+    if (!token) return json({ error: 'Sign in to connect your account.' }, 401);
+    const authClient = createClient(SUPA_URL, SERVICE, { auth: { persistSession: false } });
+    const { data: { user }, error: authError } = await authClient.auth.getUser(token);
+    if (authError || !user) return json({ error: 'Your session has expired.' }, 401);
+    const userId = user.id;
+    const { code, redirectUri } = await req.json();
     if (!code || !redirectUri) {
       return json({ error: 'Missing code or redirectUri' }, 400);
     }
@@ -77,10 +95,11 @@ serve(async (req) => {
     // 5. Persist IG Business credentials so we can call Insights later without a token round-trip
     if (userId && instagramBusinessId && instagramPageToken && SUPA_URL && SERVICE) {
       const sb = createClient(SUPA_URL, SERVICE, { auth: { persistSession: false } });
-      await sb.from('creator_profiles').update({
+      const {error: saveError} = await sb.from('creator_profiles').update({
         instagram_business_id: instagramBusinessId,
         instagram_page_token:  instagramPageToken,
-      }).eq('id', userId);
+      }).eq('id',userId).select('id').single();
+      if(saveError) return json({error:'Could not save the connection.'},500);
     }
 
     return json({
@@ -97,9 +116,3 @@ serve(async (req) => {
   }
 });
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
-  });
-}

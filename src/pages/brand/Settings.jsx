@@ -122,7 +122,7 @@ export default function BrandSettings() {
       });
       await completeProfile();
       toast.success(isSetup ? 'Profile complete! Welcome to OgisBack.' : 'Changes saved.');
-      if (isSetup) navigate('/brand/dashboard');
+      if (isSetup) navigate('/brand/discover');
     } catch (err) {
       toast.error(err.message || 'Failed to save.');
     } finally {

@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Bell, CheckCheck, ShoppingBag, MessageSquare, DollarSign, Megaphone, Star, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Navbar from '../components/layout/Navbar';
-import { useAuth } from '../context/AuthContext';
-import { useNotifications } from '../hooks/useRealtime';
+import DashboardLayout from '../components/layout/DashboardLayout';
+
+import { useSiteNotifications } from '../context/NotificationContext';
 import SEO from '../components/SEO';
 
 const typeIcon = {
@@ -29,20 +30,20 @@ function timeAgo(dateStr) {
 }
 
 export default function Notifications() {
-  const { user } = useAuth();
-  const { notifications, unreadCount, markRead, markAllRead, loading } = useNotifications(user?.id);
+  const [onlyUnread,setOnlyUnread] = useState(false);
+  const { notifications, unreadCount, markRead, markAllRead, loading, error, retry } = useSiteNotifications();
+  const rows = onlyUnread ? notifications.filter(item=>!item.read) : notifications;
 
   const handleMarkAll = async () => {
-    await markAllRead();
-    toast.success('All notifications marked as read');
+    try { await markAllRead(); toast.success('All notifications marked as read'); }
+    catch { toast.error('Couldn’t mark notifications as read. Please try again.'); }
   };
 
   return (
-    <div
- className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0F]">
+    <DashboardLayout>
       <SEO title="Notifications" noindex={true} />
-      <Navbar />
-      <div className="max-w-2xl mx-auto px-4 py-8">
+      
+      <div className="notice-center max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="page-title flex items-center gap-2"><Bell size={22} /> Notifications</h1>
@@ -55,6 +56,8 @@ export default function Notifications() {
           )}
         </div>
 
+        <div className="notice-filters"><button aria-pressed={!onlyUnread} onClick={()=>setOnlyUnread(false)}>All activity</button><button aria-pressed={onlyUnread} onClick={()=>setOnlyUnread(true)}>Unread ({unreadCount})</button></div>
+        {error && <p role="alert">Couldn’t load notifications. <button onClick={retry}>Try again</button></p>}
         {loading && (
           <div className="space-y-2">
             {[1, 2, 3].map(i => (
@@ -65,7 +68,7 @@ export default function Notifications() {
 
         {!loading && (
           <div className="space-y-2">
-            {notifications.map((notif, i) => {
+            {rows.map((notif, i) => {
               const Icon = typeIcon[notif.type] || Bell;
               const colorClass = typeColor[notif.type] || 'text-gray-500 bg-gray-100 dark:bg-gray-800';
               return (
@@ -77,7 +80,7 @@ export default function Notifications() {
                 >
                   <Link
                     to={notif.link || '#'}
-                    onClick={() => !notif.read && markRead(notif.id)}
+                    onClick={() => !notif.read && markRead(notif.id).catch(()=>toast.error('Couldn’t mark this notification as read.'))}
                     className={`flex items-start gap-4 p-4 rounded-2xl transition-all hover:shadow-card ${
                       notif.read
                         ? 'bg-white dark:bg-[#111118] opacity-70 hover:opacity-100'
@@ -104,14 +107,14 @@ export default function Notifications() {
           </div>
         )}
 
-        {!loading && notifications.length === 0 && (
+        {!loading && !error && rows.length === 0 && (
           <div className="text-center py-16 text-gray-400">
             <Bell size={40} className="mx-auto mb-4 opacity-30" />
-            <p className="font-medium">No notifications yet</p>
+            <p className="font-medium">{onlyUnread?'You’re all caught up':'No notifications yet'}</p>
             <p className="text-sm mt-1">We'll let you know when something happens.</p>
           </div>
         )}
       </div>
-    </div>
+    </DashboardLayout>
   );
 }

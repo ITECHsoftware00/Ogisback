@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Send, Paperclip, Reply, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import DashboardLayout from '../../components/layout/DashboardLayout';
+import WorkLayout from '../../components/work/WorkLayout';
 import SEO from '../../components/SEO';
 import { useAuth } from '../../context/AuthContext';
 import { getConversationById, getMessages, sendMessage, deleteMessage, subscribeToMessages } from '../../lib/db';
@@ -103,13 +103,13 @@ export default function CreatorMessageThread() {
   const brandAvatar = conv?.brand_profiles?.logo_url || `https://i.pravatar.cc/40?u=${conv?.brand_id}`;
 
   return (
-    <DashboardLayout>
+    <WorkLayout section="messages">
       <SEO title="Conversation" noindex={true} />
-      <div className="flex flex-col h-[calc(100vh-10rem)] max-w-2xl mx-auto">
+      <div className="work-thread flex flex-col">
 
         {/* Header */}
         <div className="flex items-center gap-3 mb-4 pb-4 border-b border-gray-100 dark:border-white/[0.06]">
-          <Link to="/creator/messages"
+          <Link to="/creator/work?view=messages"
             className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100 dark:hover:bg-white/[0.06] text-gray-500 transition-all flex-shrink-0">
             <ArrowLeft size={17} />
           </Link>
@@ -299,6 +299,6 @@ export default function CreatorMessageThread() {
         </div>
 
       </div>
-    </DashboardLayout>
+    </WorkLayout>
   );
 }

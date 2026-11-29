@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   MapPin, Star, CheckCircle, Clock, MessageCircle, Zap,
@@ -24,11 +24,12 @@ const YoutubeIcon = ({ size = 14, className = '' }) => (
 import toast from 'react-hot-toast';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import Navbar from '../components/layout/Navbar';
-import ContentCard from '../components/ContentCard';
+import PublishedPortfolio from '../components/posts/PublishedPortfolio';
+import './creator-public.css';
 import FollowButton from '../components/FollowButton';
 import { NicheBadge } from '../components/ui/Badge';
 import { formatNumber } from '../lib/normalize';
-import { getCreatorByUsername, getCreatorReviews, getFollowerCount } from '../lib/db';
+import { getCreatorByUsername, getCreatorReviews, getOrCreateConversation, getFollowerCount } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 import SEO, { creatorProfileSchema } from '../components/SEO';
 
@@ -36,8 +37,8 @@ function adaptCreator(row) {
   if (!row) return null;
   return {
     ...row,
-    avatar: row.avatar_url || `https://i.pravatar.cc/150?u=${row.id}`,
-    cover: row.cover_url || 'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=1200&q=80',
+    avatar: row.avatar_url,
+    cover: row.cover_url,
     totalFollowers: row.total_followers || 0,
     responseTime: row.response_time || '24h',
     isOnline: row.is_online || false,
@@ -61,15 +62,17 @@ function adaptCreator(row) {
     },
     reviewCount: row.review_count || 0,
     completedOrders: row.completed_orders || 0,
-    onTime: row.on_time_rate || 100,
+    onTime: row.on_time_rate,
     engagementRate: row.engagement_rate || null,
     rating: row.rating || 0,
   };
 }
 
-export default function CreatorPublicProfile() {
+export default function CreatorPublicProfile({ workFirst = false }) {
   const { username } = useParams();
-  const { isBrand, isLoggedIn } = useAuth();
+  const { state } = useLocation();
+  const discoverUrl = state?.discoverSearch ? "/discover?" + state.discoverSearch : "/discover";
+  const { user, isBrand, isLoggedIn } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('content');
   const [creator, setCreator] = useState(null);
@@ -95,28 +98,29 @@ export default function CreatorPublicProfile() {
   }, [username]);
 
   useEffect(() => {
-    if (!creator?.id || activeTab !== 'reviews') return;
+    if (!creator?.id || (!workFirst && activeTab !== 'reviews')) return;
     setReviewsLoading(true);
     getCreatorReviews(creator.id)
       .then(setReviews)
       .catch(() => setReviews([]))
       .finally(() => setReviewsLoading(false));
-  }, [creator?.id, activeTab]);
+  }, [creator?.id, activeTab, workFirst]);
 
   const handleHire = () => {
     if (!isLoggedIn) { navigate('/login'); return; }
-    toast.success(`Opening hire flow for ${creator.name}!`);
-    navigate('/brand/discover');
+    navigate('/brand/discover/' + encodeURIComponent(username), {state:{openHire:true,discoverSearch:state?.discoverSearch}});
   };
-  const handleMessage = () => {
+  const handleMessage = async () => {
     if (!isLoggedIn) { navigate('/login'); return; }
-    toast.success('Opening conversation...');
-    navigate('/brand/messages');
+    try {
+      const conversation = await getOrCreateConversation(creator.id,user.id);
+      navigate('/brand/messages/' + conversation.id);
+    } catch { toast.error('Could not open the conversation. Please try again.'); }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0F]">
+      <div className="creator-folio">
         <Navbar />
         <div className="flex items-center justify-center py-32 text-gray-400">Loading profile...</div>
       </div>
@@ -125,20 +129,50 @@ export default function CreatorPublicProfile() {
 
   if (notFound || !creator) {
     return (
-      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0F]">
+      <div className="creator-folio">
         <SEO title="Creator Not Found" noindex={true} />
         <Navbar />
         <div className="flex flex-col items-center justify-center py-32 text-gray-400">
           <p className="text-xl font-heading font-bold text-gray-900 dark:text-white mb-2">Creator not found</p>
           <p className="text-sm mb-6">@{username} doesn't exist on OgisBack yet.</p>
-          <Link to="/explore" className="btn btn-creator btn-md">Browse Creators</Link>
+          <Link to="/discover" className="btn btn-creator btn-md">Browse Creators</Link>
         </div>
       </div>
     );
   }
 
+  if (workFirst) {
+    const profile = (isBrand ? '/brand/discover/' : '/creator/') + encodeURIComponent(username);
+    return <div className="creator-folio"><Navbar/><SEO title={creator.name + ' · Published work'}/>
+      <main className="folio-frame"><Link className="work-back" to={discoverUrl}><ArrowLeft size={16}/> Back to Discover</Link>
+        <div className="work-showcase gig-work">
+          <section><h1>Published work</h1>
+            <PublishedPortfolio key={creator.id} creatorId={creator.id} interactive onMessage={isBrand || !isLoggedIn ? handleMessage : null}/>
+            <section className="gig-section"><h2>About the creator</h2>
+              <Link className="work-author" to={profile} state={state}>
+                {creator.avatar ? <img src={creator.avatar} alt=""/> : <Users size={26}/>}
+                <span><strong>{creator.name || username}</strong><small>@{username}</small></span><span className="work-profile-link">View profile →</span>
+              </Link>
+              {creator.location && <p className="gig-location"><MapPin size={16}/>{creator.location}</p>}
+              {creator.bio && <p className="gig-bio">{creator.bio}</p>}
+              <div className="gig-controls"><FollowButton creatorId={creator.id} creatorName={creator.name}/>
+                {(isBrand || !isLoggedIn) && <button onClick={handleMessage}><MessageCircle size={16}/>Contact creator</button>}</div>
+            </section>
+            <section className="gig-section"><h2>Client reviews</h2>
+              {reviewsLoading ? <p>Loading reviews…</p> : reviews.length ? reviews.map(r => <article className="gig-review" key={r.id}><strong>{r.brand_profiles?.name || 'Client'}</strong><span>★ {r.rating}</span><p>{r.review}</p></article>) : <p>No reviews yet.</p>}
+            </section>
+            {creator.niche.length > 0 && <section className="gig-section"><h2>Related niches</h2><div className="gig-controls">{creator.niche.map(n => <Link key={n} to={'/discover?niche=' + encodeURIComponent(n)}>{n}</Link>)}</div></section>}
+          </section>
+          <aside className="gig-hire"><h2>Work with {creator.name || username}</h2>
+            {Object.entries(creator.rates).filter(([,rate])=>rate>0).map(([service,rate])=><div className="gig-rate" key={service}><span>{service}</span><strong>${Number(rate).toLocaleString()}</strong></div>)}
+            {(!isLoggedIn || isBrand) ? <><button className="gig-primary" onClick={handleHire}>Hire this creator →</button><button onClick={handleMessage}>Message creator</button></> : <Link to={profile}>View creator profile →</Link>}
+          </aside>
+        </div>
+      </main></div>;
+  }
+
   return (
-    <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0F]">
+    <div className="creator-folio">
       <SEO
         title={`${creator.name} — ${creator.niche?.[0] || 'Creator'} on OgisBack`}
         description={creator.bio || `${creator.name} is a content creator on OgisBack with ${formatNumber(creator.totalFollowers)} followers. Available for brand collaborations.`}
@@ -155,68 +189,41 @@ export default function CreatorPublicProfile() {
         })}
       />
       <Navbar />
-      <div className="max-w-5xl mx-auto px-4 py-6">
-        <Link to="/explore" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-sm mb-6 transition-colors">
-          <ArrowLeft size={16} /> Back to explore
+      <nav className="folio-categories" aria-label="Browse creator niches">
+        {['Fashion','Travel','Beauty','Lifestyle','Tech','Food','Fitness','Finance'].map(niche => <Link key={niche} to={'/discover?niche=' + niche}>{niche}</Link>)}
+        <form action="/discover" role="search"><input name="q" type="search" aria-label="Search creators" placeholder="Find a creator"/><button type="submit">Search</button></form>
+      </nav>
+      <div className="folio-frame">
+        <Link to="/discover" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-sm mb-6 transition-colors">
+          <ArrowLeft size={16} /> Discover
         </Link>
 
-        {/* Cover */}
-        <div className="relative h-48 sm:h-64 rounded-3xl overflow-hidden mb-6">
-          <img src={creator.cover} alt="" className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-        </div>
-
-        {/* Profile header */}
-        <div className="flex flex-col sm:flex-row items-start gap-6 mb-8 -mt-16 px-2">
-          <img src={creator.avatar} alt={creator.name} className="w-24 h-24 rounded-3xl border-4 border-white dark:border-[#0A0A0F] object-cover shadow-lg relative z-10" />
-          <div className="flex-1 pt-12 sm:pt-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <h1 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">{creator.name}</h1>
-                  {creator.verified && <CheckCircle size={18} className="text-primary fill-primary/10" />}
-                </div>
-                <p className="text-gray-500 text-sm">@{creator.username}</p>
-                <div className="flex items-center gap-3 mt-2 flex-wrap">
-                  {creator.location && <span className="flex items-center gap-1 text-sm text-gray-500"><MapPin size={13} />{creator.location}</span>}
-                  {creator.age && <span className="text-sm text-gray-500">{creator.age} yrs</span>}
-                  {creator.gender && creator.gender !== 'prefer_not_to_say' && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 capitalize">
-                      {creator.gender.replace('_', ' ')}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1 text-sm text-gray-500"><Clock size={13} />Replies in {creator.responseTime}</span>
-                  {creator.isOnline && (
-                    <span className="flex items-center gap-1 text-sm text-green-600 font-medium">
-                      <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />Online
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-2 flex-wrap">
-                <FollowButton
-                  creatorId={creator.id}
-                  creatorName={creator.name}
-                  onCountChange={d => setFollowerCount(c => Math.max(0, c + d))}
-                />
-                {isBrand && (
-                  <>
-                    <button onClick={handleMessage} className="btn btn-outline btn-md"><MessageCircle size={16} /> Message</button>
-                    <button onClick={handleHire} className="btn btn-brand btn-md"><Zap size={16} /> Hire Creator</button>
-                  </>
-                )}
-                {!isLoggedIn && (
-                  <>
-                    <button onClick={handleMessage} className="btn btn-outline btn-md"><MessageCircle size={16} /> Message</button>
-                    <button onClick={handleHire} className="btn btn-creator btn-md"><Zap size={16} /> Hire</button>
-                  </>
-                )}
-              </div>
+        <header className={creator.cover ? "folio-hero" : "folio-hero folio-signature"}>
+          <div className="folio-identity">
+            {creator.avatar ? <img className="folio-avatar" src={creator.avatar} alt="" /> : <span className="folio-avatar">{(creator.name || username)[0]}</span>}
+            <p className="folio-greeting">Hello, I’m {creator.name || username}{creator.verified && <CheckCircle size={18} aria-label="Verified creator"/>}</p>
+            <h1>{creator.niche.length ? creator.niche.slice(0,2).join(' & ') + ' content creator' : 'Independent content creator'}</h1>
+            <p className="folio-niches">@{creator.username}</p>
+            <button className="folio-rating" onClick={() => {setActiveTab('reviews');document.getElementById('portfolio-section')?.scrollIntoView({block:'start'});}}>
+              <Star size={17} fill={creator.reviewCount ? 'currentColor' : 'none'}/>{creator.reviewCount ? Number(creator.rating).toFixed(1) + ' (' + creator.reviewCount + ' reviews)' : 'No reviews yet'}
+            </button>
+            <div className="folio-actions">
+              <FollowButton creatorId={creator.id} creatorName={creator.name} onCountChange={d => setFollowerCount(c => Math.max(0,c+d))}/>
+              {(isBrand || !isLoggedIn) && <><button onClick={handleMessage} className="folio-primary"><MessageCircle size={16}/>Contact creator</button><button onClick={handleHire}>Hire creator</button></>}
             </div>
           </div>
-        </div>
+          {creator.cover && <div className="folio-cover"><img src={creator.cover} alt=""/></div>}
+        </header>
+            <div className="folio-facts">
+              {creator.location && <span><MapPin size={15}/>{creator.location}</span>}
+              {creator.age && <span>{creator.age} yrs</span>}
+              {creator.gender && creator.gender !== 'prefer_not_to_say' && <span>{creator.gender.replaceAll('_',' ')}</span>}
+              {creator.response_time && <span><Clock size={15}/>Replies in {creator.responseTime}</span>}
+              {creator.isOnline && <span>Online</span>}
+            </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
+
+        <div className="folio-layout">
           {/* Sidebar */}
           <div className="space-y-4">
             {/* Bio */}
@@ -277,7 +284,7 @@ export default function CreatorPublicProfile() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-gray-500">On-time delivery</span>
-                  <span className="font-bold text-sm text-green-600">{creator.onTime}%</span>
+                  <span className="font-bold text-sm text-green-600">{creator.onTime == null ? "—" : creator.onTime + "%"}</span>
                 </div>
               </div>
             </div>
@@ -335,21 +342,21 @@ export default function CreatorPublicProfile() {
           </div>
 
           {/* Content */}
-          <div className="lg:col-span-2">
-            <div className="flex gap-1 mb-6 bg-white dark:bg-[#111118] rounded-xl p-1 border border-gray-100 dark:border-gray-800">
+          <div id="portfolio-section" className="folio-work">
+            <div className="folio-tabs">
               {['content', 'reviews'].map(t => (
                 <button
                   key={t}
                   onClick={() => setActiveTab(t)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-semibold capitalize transition-all ${activeTab === t ? 'bg-primary text-white' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                  aria-pressed={activeTab === t}
                 >
-                  {t}
+                  {t === 'content' ? 'Portfolio' : 'Reviews'}
                 </button>
               ))}
             </div>
 
             {activeTab === 'content' && (
-              <div className="text-center py-12 text-gray-400 text-sm">No content posted yet.</div>
+              <PublishedPortfolio key={creator.id} creatorId={creator.id}/>
             )}
 
             {activeTab === 'reviews' && (
@@ -366,7 +373,7 @@ export default function CreatorPublicProfile() {
                   {/* Summary bar */}
                   <div className="card p-4 flex items-center gap-6">
                     <div className="text-center">
-                      <p className="text-3xl font-heading font-bold text-gray-900 dark:text-white">{creator.rating.toFixed(1)}</p>
+                      <p className="text-3xl font-heading font-bold text-gray-900 dark:text-white">{Number(creator.rating).toFixed(1)}</p>
                       <div className="flex gap-0.5 justify-center mt-1">
                         {[1,2,3,4,5].map(n => (
                           <Star key={n} size={13} fill={n <= Math.round(creator.rating) ? '#F59E0B' : 'none'} className={n <= Math.round(creator.rating) ? 'text-wallet' : 'text-gray-300'} />

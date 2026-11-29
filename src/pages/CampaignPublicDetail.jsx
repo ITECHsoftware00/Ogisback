@@ -73,7 +73,7 @@ export default function CampaignPublicDetail() {
         <div className="flex flex-col items-center justify-center py-32 text-gray-400">
           <p className="text-xl font-heading font-bold text-gray-900 dark:text-white mb-2">Campaign not found</p>
           <p className="text-sm mb-6">This campaign may have been removed or closed.</p>
-          <Link to="/explore" className="btn btn-creator btn-md">Browse Campaigns</Link>
+          <Link to="/discover" className="btn btn-creator btn-md">Discover creators</Link>
         </div>
       </div>
     );
@@ -100,7 +100,7 @@ export default function CampaignPublicDetail() {
       />
       <Navbar />
       <div className="max-w-4xl mx-auto px-4 py-6">
-        <Link to="/explore" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-700 text-sm mb-6 transition-colors">
+        <Link to="/discover" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-700 text-sm mb-6 transition-colors">
           <ArrowLeft size={16} /> Back to explore
         </Link>
 

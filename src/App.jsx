@@ -1,11 +1,12 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster, toast as hotToast } from 'react-hot-toast';
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import SiteToasts from './components/SiteToasts';
+import { NotificationProvider } from './context/NotificationContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Public pages
 import Landing from './pages/Landing';
-import Explore from './pages/Explore';
 import Login from './pages/Login';
+import VerifyEmail from './pages/VerifyEmail';
 import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
 import Pricing from './pages/Pricing';
@@ -23,18 +24,16 @@ import PaymentCancel from './pages/PaymentCancel';
 import Notifications from './pages/Notifications';
 import Following from './pages/Following';
 import LiveSupport from './components/LiveSupport';
+import InboxOverlay from './components/messaging/InboxOverlay';
+import { MessageNotificationProvider } from './context/MessageNotificationContext';
 
 // Creator pages
 import CreatorDashboard from './pages/creator/Dashboard';
 import CreatorFeed from './pages/creator/Feed';
 import CreatorNewPost from './pages/creator/NewPost';
-import CreatorCampaigns from './pages/creator/Campaigns';
+import CreatorWork from './pages/creator/Work';
 import CreatorCampaignDetail from './pages/creator/CampaignDetail';
-import CreatorOrders from './pages/creator/Orders';
 import CreatorOrderDetail from './pages/creator/OrderDetail';
-import CreatorPitch from './pages/creator/Pitch';
-import CreatorMessages from './pages/creator/Messages';
-import CreatorMessageThread from './pages/creator/MessageThread';
 import CreatorEarnings from './pages/creator/Earnings';
 import CreatorWithdraw from './pages/creator/Withdraw';
 import CreatorAnalytics from './pages/creator/Analytics';
@@ -52,6 +51,7 @@ import AdminEscrow from './pages/admin/Escrow';
 import AdminSubscriptions from './pages/admin/Subscriptions';
 
 // Brand pages
+import BecomeInfluencer from './pages/brand/BecomeInfluencer';
 import BrandDashboard from './pages/brand/Dashboard';
 import BrandDiscover from './pages/brand/Discover';
 import BrandCreatorView from './pages/brand/CreatorView';
@@ -60,8 +60,6 @@ import BrandNewCampaign from './pages/brand/NewCampaign';
 import BrandCampaignDetail from './pages/brand/CampaignDetail';
 import BrandOrders from './pages/brand/Orders';
 import BrandOrderDetail from './pages/brand/OrderDetail';
-import BrandMessages from './pages/brand/Messages';
-import BrandMessageThread from './pages/brand/MessageThread';
 import BrandPayments from './pages/brand/Payments';
 import BrandAddFunds from './pages/brand/AddFunds';
 import BrandSaved from './pages/brand/Saved';
@@ -71,7 +69,7 @@ import BrandSettings from './pages/brand/Settings';
 function ProtectedRoute({ children }) {
   const { isLoggedIn, loading, settling } = useAuth();
   if (loading || settling) return null;
-  if (!isLoggedIn) return <Navigate to="/" replace />;
+  if (!isLoggedIn) return <Navigate to="/login" replace />;
   return children;
 }
 
@@ -79,7 +77,7 @@ function ProtectedRoute({ children }) {
 function CreatorRoute({ children }) {
   const { isLoggedIn, activeRole, loading, settling } = useAuth();
   if (loading || settling) return null;
-  if (!isLoggedIn) return <Navigate to="/" replace />;
+  if (!isLoggedIn) return <Navigate to="/login" replace />;
   if (activeRole === 'admin') return <Navigate to="/admin" replace />;
   if (activeRole !== 'creator') return <Navigate to="/brand/dashboard" replace />;
   return children;
@@ -89,7 +87,7 @@ function CreatorRoute({ children }) {
 function BrandRoute({ children }) {
   const { isLoggedIn, activeRole, loading, settling } = useAuth();
   if (loading || settling) return null;
-  if (!isLoggedIn) return <Navigate to="/" replace />;
+  if (!isLoggedIn) return <Navigate to="/login" replace />;
   if (activeRole === 'admin') return <Navigate to="/admin" replace />;
   if (activeRole !== 'brand') return <Navigate to="/creator/dashboard" replace />;
   return children;
@@ -98,7 +96,7 @@ function BrandRoute({ children }) {
 function AdminRoute({ children }) {
   const { isLoggedIn, activeRole, loading, settling } = useAuth();
   if (loading || settling) return null;
-  if (!isLoggedIn) return <Navigate to="/" replace />;
+  if (!isLoggedIn) return <Navigate to="/login" replace />;
   if (activeRole !== 'admin') return <Navigate to="/" replace />;
   return children;
 }
@@ -113,17 +111,30 @@ function HomeRoute() {
   return <Landing />;
 }
 
+function InboxRedirect({role}) { const {id}=useParams(); return <Navigate to={'/'+role+'/dashboard?inbox='+encodeURIComponent(id||'all')} replace/>; }
+
 function AppRoutes() {
+  const { user, activeRole, settling } = useAuth();
+  const { pathname, search } = useLocation();
+  if (user && !settling && !user.profileComplete && activeRole === 'creator' &&
+      !pathname.startsWith('/auth/') && !pathname.startsWith('/payment/')) {
+    const setup = '/creator/profile/edit';
+    if (pathname !== setup || new URLSearchParams(search).get('setup') !== 'true')
+      return <Navigate to={setup + '?setup=true'} replace />;
+  }
   return (
     <Routes>
       {/* Public */}
       <Route path="/" element={<HomeRoute />} />
-      <Route path="/explore" element={<Explore />} />
+      <Route path="/discover" element={<BrandDiscover publicAccess={!user} />} />
+      <Route path="/explore" element={<Navigate to={"/discover" + search} replace />} />
       <Route path="/pricing" element={<Pricing />} />
       <Route path="/forum" element={<Forum />} />
+      <Route path="/discover/creator/:username" element={<CreatorPublicProfile workFirst />} />
       <Route path="/creator/:username" element={<CreatorPublicProfile />} />
       <Route path="/campaign/:id" element={<CampaignPublicDetail />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
@@ -135,16 +146,17 @@ function AppRoutes() {
       <Route path="/payment/cancel" element={<PaymentCancel />} />
 
       {/* Creator dashboard */}
+      <Route path="/creator/work" element={<CreatorRoute><CreatorWork /></CreatorRoute>} />
       <Route path="/creator/dashboard" element={<CreatorRoute><CreatorDashboard /></CreatorRoute>} />
       <Route path="/creator/feed" element={<CreatorRoute><CreatorFeed /></CreatorRoute>} />
       <Route path="/creator/post/new" element={<CreatorRoute><CreatorNewPost /></CreatorRoute>} />
-      <Route path="/creator/campaigns" element={<CreatorRoute><CreatorCampaigns /></CreatorRoute>} />
+      <Route path="/creator/campaigns" element={<CreatorRoute><Navigate to="/creator/work?view=campaigns" replace /></CreatorRoute>} />
       <Route path="/creator/campaigns/:id" element={<CreatorRoute><CreatorCampaignDetail /></CreatorRoute>} />
-      <Route path="/creator/orders" element={<CreatorRoute><CreatorOrders /></CreatorRoute>} />
+      <Route path="/creator/orders" element={<CreatorRoute><Navigate to="/creator/work?view=orders" replace /></CreatorRoute>} />
       <Route path="/creator/orders/:id" element={<CreatorRoute><CreatorOrderDetail /></CreatorRoute>} />
-      <Route path="/creator/pitch" element={<CreatorRoute><CreatorPitch /></CreatorRoute>} />
-      <Route path="/creator/messages" element={<CreatorRoute><CreatorMessages /></CreatorRoute>} />
-      <Route path="/creator/messages/:id" element={<CreatorRoute><CreatorMessageThread /></CreatorRoute>} />
+      <Route path="/creator/pitch" element={<CreatorRoute><Navigate to="/creator/work?view=pitch" replace /></CreatorRoute>} />
+      <Route path="/creator/messages" element={<CreatorRoute><InboxRedirect role="creator"/></CreatorRoute>} />
+      <Route path="/creator/messages/:id" element={<CreatorRoute><InboxRedirect role="creator"/></CreatorRoute>} />
       <Route path="/creator/earnings" element={<CreatorRoute><CreatorEarnings /></CreatorRoute>} />
       <Route path="/creator/withdraw" element={<CreatorRoute><CreatorWithdraw /></CreatorRoute>} />
       <Route path="/creator/analytics" element={<CreatorRoute><CreatorAnalytics /></CreatorRoute>} />
@@ -153,16 +165,17 @@ function AppRoutes() {
       <Route path="/creator/billing" element={<CreatorRoute><CreatorBilling /></CreatorRoute>} />
 
       {/* Brand dashboard */}
+      <Route path="/brand/become-an-influencer" element={<BrandRoute><BecomeInfluencer /></BrandRoute>} />
       <Route path="/brand/dashboard" element={<BrandRoute><BrandDashboard /></BrandRoute>} />
-      <Route path="/brand/discover" element={<BrandRoute><BrandDiscover /></BrandRoute>} />
+      <Route path="/brand/discover" element={<BrandRoute><Navigate to={"/discover" + search} replace /></BrandRoute>} />
       <Route path="/brand/discover/:username" element={<BrandRoute><BrandCreatorView /></BrandRoute>} />
       <Route path="/brand/campaigns" element={<BrandRoute><BrandCampaigns /></BrandRoute>} />
       <Route path="/brand/campaigns/new" element={<BrandRoute><BrandNewCampaign /></BrandRoute>} />
       <Route path="/brand/campaigns/:id" element={<BrandRoute><BrandCampaignDetail /></BrandRoute>} />
       <Route path="/brand/orders" element={<BrandRoute><BrandOrders /></BrandRoute>} />
       <Route path="/brand/orders/:id" element={<BrandRoute><BrandOrderDetail /></BrandRoute>} />
-      <Route path="/brand/messages" element={<BrandRoute><BrandMessages /></BrandRoute>} />
-      <Route path="/brand/messages/:id" element={<BrandRoute><BrandMessageThread /></BrandRoute>} />
+      <Route path="/brand/messages" element={<BrandRoute><InboxRedirect role="brand"/></BrandRoute>} />
+      <Route path="/brand/messages/:id" element={<BrandRoute><InboxRedirect role="brand"/></BrandRoute>} />
       <Route path="/brand/payments" element={<BrandRoute><BrandPayments /></BrandRoute>} />
       <Route path="/brand/add-funds" element={<BrandRoute><BrandAddFunds /></BrandRoute>} />
       <Route path="/brand/saved" element={<BrandRoute><BrandSaved /></BrandRoute>} />
@@ -186,59 +199,20 @@ function AppRoutes() {
   );
 }
 
-export default function App() {
+function AppFrame() {
   return (
-    <BrowserRouter>
       <AuthProvider>
+        <NotificationProvider><MessageNotificationProvider>
         <AppRoutes />
+        <InboxOverlay />
         <LiveSupport />
-        <Toaster
-          position="top-center"
-          gutter={10}
-          toastOptions={{ duration: 4000 }}
-          containerStyle={{ top: 20 }}
-          children={(t) => {
-            const isError   = t.type === 'error';
-            const isSuccess = t.type === 'success';
-            return (
-              <div
-                style={{
-                  opacity:    t.visible ? 1 : 0,
-                  transform:  t.visible ? 'translateY(0) scale(1)' : 'translateY(-8px) scale(0.97)',
-                  transition: 'opacity 200ms ease, transform 200ms ease',
-                  display:    'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '11px 16px',
-                  borderRadius: '14px',
-                  background: isError ? '#1a0a0a' : isSuccess ? '#071a10' : '#111118',
-                  border: `1px solid ${isError ? '#7f1d1d55' : isSuccess ? '#14532d55' : '#ffffff15'}`,
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: '13.5px',
-                  fontWeight: 500,
-                  color: '#f9fafb',
-                  maxWidth: 380,
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                }}
-              >
-                {/* Icon dot */}
-                <span style={{
-                  width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-                  background: isError ? '#ef4444' : isSuccess ? '#22c55e' : '#6366f1',
-                  boxShadow: `0 0 8px ${isError ? '#ef444488' : isSuccess ? '#22c55e88' : '#6366f188'}`,
-                }} />
-                <span style={{ lineHeight: 1.45 }}>{t.message}</span>
-                <button
-                  onClick={() => hotToast.dismiss(t.id)}
-                  style={{ marginLeft: 4, color: '#6b7280', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', borderRadius: 6, fontSize: 16, lineHeight: 1 }}
-                >×</button>
-              </div>
-            );
-          }}
-        />
+        </MessageNotificationProvider></NotificationProvider>
+        <SiteToasts/>
       </AuthProvider>
-    </BrowserRouter>
   );
 }
+
+// A data router lets editors block SPA navigation without losing their work.
+const router = createBrowserRouter([{ path: '*', element: <AppFrame /> }]);
+
+export default function App() { return <RouterProvider router={router} />; }

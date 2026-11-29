@@ -134,7 +134,7 @@ export default function PostComments({ post, onClose, onCommentAdded }) {
             className="w-10 h-10 rounded-xl object-cover flex-shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 truncate">@{post.username || post.creator}</p>
+            <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 truncate">{post.creator_profiles?.username || post.username ? '@' + (post.creator_profiles?.username || post.username) : post.creator || 'Creator'}</p>
             <p className="text-xs text-gray-500 line-clamp-1">{post.caption || 'No caption'}</p>
           </div>
         </div>

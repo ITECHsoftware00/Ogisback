@@ -1,153 +1,49 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Zap, Send, Building2, ChevronDown } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useBlocker } from 'react-router-dom';
+import { Send, ArrowUpRight, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
-import DashboardLayout from '../../components/layout/DashboardLayout';
-import SEO from '../../components/SEO';
+import { useMessageNotifications } from '../../context/MessageNotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import { getBrands, getOrCreateConversation, sendMessage, getConversations } from '../../lib/db';
-import { timeAgo } from '../../lib/normalize';
+import { validatePitch, workHref } from '../../lib/work';
+import WorkState from '../../components/work/WorkState';
+import WorkAvatar from '../../components/work/WorkAvatar';
 
-export default function CreatorPitch() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [brands, setBrands] = useState([]);
-  const [recentConvs, setRecentConvs] = useState([]);
-  const [selectedBrand, setSelectedBrand] = useState('');
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
-  const [proposedRate, setProposedRate] = useState('');
-  const [sending, setSending] = useState(false);
-
-  useEffect(() => {
-    getBrands({ limit: 50 }).then(setBrands).catch(() => {});
-    if (user?.id) {
-      getConversations(user.id, 'creator')
-        .then(data => setRecentConvs(data.slice(0, 5)))
-        .catch(() => {});
-    }
-  }, [user?.id]);
-
-  const handleSend = async () => {
-    if (!selectedBrand || !subject || !message) { toast.error('Please fill all required fields'); return; }
-    setSending(true);
-    try {
-      const conv = await getOrCreateConversation(user.id, selectedBrand);
-      const body = subject ? `**${subject}**\n\n${message}${proposedRate ? `\n\nProposed Rate: $${proposedRate}` : ''}` : message;
-      await sendMessage(conv.id, user.id, 'creator', body);
-      toast.success('Pitch sent! The brand will review your proposal.');
-      setSelectedBrand(''); setSubject(''); setMessage(''); setProposedRate('');
-      navigate(`/creator/messages/${conv.id}`);
-    } catch (err) {
-      toast.error(err.message || 'Failed to send pitch');
-    } finally { setSending(false); }
-  };
-
-  const selectedBrandObj = brands.find(b => b.id === selectedBrand);
-
-  return (
-    <DashboardLayout>
-      <SEO title="Submit Pitch" noindex={true} />
-      <div className="max-w-2xl mx-auto">
-        <div className="page-header">
-          <h1 className="page-title flex items-center gap-2"><Zap size={22} className="text-creator" />Pitch to Brands</h1>
-          <p className="page-subtitle">Reach out directly to brands you want to work with</p>
-        </div>
-
-        <div className="card p-6 mb-6">
-          <div className="flex items-start gap-4 p-4 bg-gradient-creator rounded-2xl text-white mb-6">
-            <Zap size={20} className="flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold mb-1">Pro tip: Personalise every pitch</p>
-              <p className="text-white/80 text-sm">Brands receive many pitches. Stand out by referencing their specific products, recent campaigns, or how your audience aligns with their target market.</p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="form-group">
-              <label className="label">Select Brand *</label>
-              <div className="relative">
-                <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <select value={selectedBrand} onChange={e => setSelectedBrand(e.target.value)} className="input pl-10 appearance-none cursor-pointer">
-                  <option value="">Choose a brand to pitch...</option>
-                  {brands.map(b => <option key={b.id} value={b.id}>{b.name}{b.industry ? ` — ${b.industry}` : ''}</option>)}
-                </select>
-                <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              </div>
-            </div>
-
-            {selectedBrandObj && (
-              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
-                <div className="flex items-center gap-3">
-                  <img src={selectedBrandObj.logo_url || `https://i.pravatar.cc/40?u=${selectedBrandObj.id}`} alt="" className="w-10 h-10 rounded-xl object-cover" />
-                  <div>
-                    <p className="font-semibold text-sm text-gray-900 dark:text-white">{selectedBrandObj.name}</p>
-                    <p className="text-xs text-gray-500">{selectedBrandObj.industry || 'Brand'}</p>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            <div className="form-group">
-              <label className="label">Subject Line *</label>
-              <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="e.g. Fashion Creator with 312K followers — collaboration proposal" className="input" />
-            </div>
-
-            <div className="form-group">
-              <label className="label">Your Pitch *</label>
-              <textarea
-                value={message}
-                onChange={e => setMessage(e.target.value)}
-                placeholder={`Hi [Brand Name],\n\nI'm [your name], a [niche] creator with [X] followers on [platforms].\n\nI'd love to collaborate with you because...\n\nMy audience is primarily [demographics], which aligns perfectly with your...\n\nI'm proposing...\n\nI'd love to schedule a quick call to discuss further.`}
-                rows={10}
-                className="input resize-none text-sm"
-              />
-              <p className="text-xs text-gray-400 text-right mt-1">{message.length}/5000</p>
-            </div>
-
-            <div className="form-group">
-              <label className="label">Proposed Rate (USD)</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-medium">$</span>
-                <input type="number" value={proposedRate} onChange={e => setProposedRate(e.target.value)} placeholder="e.g. 1500" className="input pl-8" />
-              </div>
-              <p className="text-xs text-gray-400 mt-1">Leave blank if you want to discuss rates in the conversation</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex gap-3">
-          <button onClick={() => { setSelectedBrand(''); setSubject(''); setMessage(''); setProposedRate(''); }} className="btn btn-outline btn-lg flex-1">Clear</button>
-          <button onClick={handleSend} disabled={sending} className="btn btn-creator btn-lg flex-1 disabled:opacity-70">
-            {sending ? 'Sending...' : <><Send size={16} /> Send Pitch</>}
-          </button>
-        </div>
-
-        {recentConvs.length > 0 && (
-          <div className="mt-8">
-            <h2 className="section-title">Recent Conversations</h2>
-            <div className="space-y-3">
-              {recentConvs.map(conv => {
-                const brandName = conv.brand_profiles?.name || 'Brand';
-                const brandLogo = conv.brand_profiles?.logo_url;
-                return (
-                  <div key={conv.id} className="card flex items-center gap-4 p-4">
-                    <img src={brandLogo || `https://i.pravatar.cc/40?u=${conv.brand_id}`} alt="" className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm text-gray-900 dark:text-white">{brandName}</p>
-                      <p className="text-xs text-gray-500 truncate">{conv.last_message || 'No messages yet'}</p>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="text-[11px] text-gray-400">{timeAgo(conv.last_message_at)}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-    </DashboardLayout>
-  );
+export default function CreatorPitch(){
+ const {user}=useAuth();const {openInbox,refresh}=useMessageNotifications();
+ const [brands,setBrands]=useState([]);const [recent,setRecent]=useState([]);const [brand,setBrand]=useState('');const [subject,setSubject]=useState('');const [message,setMessage]=useState('');const [rate,setRate]=useState('');const [loading,setLoading]=useState(true);const [loadError,setLoadError]=useState('');const [error,setError]=useState('');const [reload,setReload]=useState(0);const [sending,setSending]=useState(false);
+ const sendingRef=useRef(false);const sentRef=useRef(false);const approvedExitRef=useRef(false);
+ const dirty=Boolean(brand||subject||message||rate);
+ useEffect(()=>{if(!user?.id)return;let alive=true;Promise.all([getBrands({limit:50}),getConversations(user.id,'creator')]).then(([data,conversations])=>{if(alive){setBrands(data);setRecent(conversations.slice(0,4));}}).catch(()=>{if(alive)setLoadError('We could not load brands. Please try again.');}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[user?.id,reload]);
+ const blocker=useBlocker(({currentLocation,nextLocation})=>!sentRef.current && !approvedExitRef.current && (dirty||sendingRef.current) && currentLocation.pathname!==nextLocation.pathname);
+ useEffect(()=>{if(blocker.state!=='blocked')return;if(sendingRef.current || !window.confirm('Leave your pitch? Your unsent changes will be lost.'))blocker.reset();else blocker.proceed();},[blocker]);
+ useEffect(()=>{
+   const unload=event=>{if(dirty&&!sentRef.current&&!approvedExitRef.current){event.preventDefault();event.returnValue='';}};
+   const accountAction=event=>{
+     if(sentRef.current || approvedExitRef.current || (!dirty&&!sendingRef.current))return;
+     if(sendingRef.current || !window.confirm('Leave your pitch? Your unsent changes will be lost.'))event.preventDefault();
+     else approvedExitRef.current=true;
+   };
+   window.addEventListener('beforeunload',unload);window.addEventListener('ogisback:before-navigation',accountAction);
+   return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('ogisback:before-navigation',accountAction);};
+ },[dirty]);
+ const submit=async event=>{
+  event.preventDefault();if(sendingRef.current)return;
+  const validation=validatePitch({brand,subject,message,rate});if(validation){setError(validation);return;}
+  sendingRef.current=true;setSending(true);setError('');
+  try {const conversation=await getOrCreateConversation(user.id,brand);const body='**'+subject.trim()+'**\n\n'+message.trim()+(rate!==''?'\n\nProposed rate: $'+Number(rate):'');await sendMessage(conversation.id,user.id,'creator',body);setBrand('');setSubject('');setMessage('');setRate('');toast.success('Pitch sent');refresh().catch(()=>{});openInbox(conversation.id);}
+  catch(err){setError(err.message || 'Your pitch could not be sent. Please try again.');}
+  finally{sendingRef.current=false;setSending(false);}
+ };
+ const selected=brands.find(item=>item.id===brand);
+ return <div className="work-panel-content"><div className="work-panel-heading"><div><h2>Make the first move</h2><p>Pitch an idea to a brand you would love to work with.</p></div></div>
+ {loading||loadError?<WorkState loading={loading} error={loadError} onRetry={()=>{setLoading(true);setLoadError('');setReload(value=>value+1);}}/>:!brands.length?<WorkState title="No brands available yet" description="New brands will appear here as they join OgisBack." action={<Link to={workHref('campaigns')} className="btn btn-creator btn-md">Explore campaigns</Link>}/>:<div className="work-pitch-grid"><form className="card work-pitch-form" onSubmit={submit}><fieldset disabled={sending} className="space-y-5"><div><label className="label" htmlFor="work-pitch-brand">Choose a brand</label><select id="work-pitch-brand" className="input" required value={brand} onChange={event=>setBrand(event.target.value)}><option value="">Who would you like to work with?</option>{brands.map(item=><option key={item.id} value={item.id}>{item.name}{item.industry?' · '+item.industry:''}</option>)}</select></div>
+ {selected && <div className="work-selected-brand"><WorkAvatar src={selected.logo_url} name={selected.name}/><div><strong>{selected.name}</strong><p>{selected.industry || 'Brand'}</p></div></div>}
+ <div><label className="label" htmlFor="work-pitch-subject">Subject</label><input id="work-pitch-subject" className="input" required maxLength={200} value={subject} onChange={event=>setSubject(event.target.value)} placeholder="A collaboration idea for your next launch"/></div>
+ <div><label className="label" htmlFor="work-pitch-body">Your pitch</label><textarea id="work-pitch-body" className="input" required rows={8} maxLength={5000} value={message} onChange={event=>setMessage(event.target.value)} placeholder="Introduce yourself, share your idea and tell the brand why your audience is a great fit."/><div className="work-field-note"><span>A personal, specific idea goes a long way.</span><span>{message.length.toLocaleString()} / 5,000</span></div></div>
+ <div><label className="label" htmlFor="work-pitch-rate">Proposed rate (USD, optional)</label><input id="work-pitch-rate" type="number" min="0" step="0.01" className="input" value={rate} onChange={event=>setRate(event.target.value)} placeholder="Leave blank to discuss it together"/></div>
+ {error && <p role="alert" className="work-error">{error}</p>}
+ <div className="work-form-actions"><p>Your pitch starts a conversation in your inbox.</p><button type="submit" className="btn btn-creator btn-md"><Send size={16}/>{sending?'Sending…':'Send pitch'}</button></div></fieldset></form>
+ <aside className="work-pitch-aside"><div className="work-pitch-tip"><Sparkles size={22}/><h3>A good pitch feels personal.</h3><p>Lead with their brand, connect it to your audience, then share one clear idea you can bring to life.</p></div><div className="card work-recent"><div><h3>Recent conversations</h3><button type="button" onClick={()=>openInbox()} aria-label="View inbox"><ArrowUpRight size={18}/></button></div>{recent.length?recent.map(conversation=><button type="button" key={conversation.id} onClick={()=>openInbox(conversation.id)} className="work-recent-conversation text-left w-full"><WorkAvatar src={conversation.brand_profiles?.logo_url} name={conversation.brand_profiles?.name}/><span><strong>{conversation.brand_profiles?.name||'Brand'}</strong><span>{conversation.last_message||'Start the conversation'}</span></span></button>):<p>Send your first pitch to start a conversation.</p>}</div></aside></div>}
+ </div>;
 }

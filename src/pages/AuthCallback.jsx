@@ -30,7 +30,7 @@ export default function AuthCallback() {
         if (role === 'creator') {
           navigate('/creator/profile/edit?setup=true', { replace: true });
         } else if (role === 'brand') {
-          navigate('/brand/settings?setup=true', { replace: true });
+          navigate('/discover', { replace: true });
         } else {
           navigate('/admin', { replace: true });
         }
@@ -38,7 +38,7 @@ export default function AuthCallback() {
         if (role === 'creator') {
           navigate('/creator/dashboard', { replace: true });
         } else if (role === 'brand') {
-          navigate('/brand/dashboard', { replace: true });
+          navigate('/discover', { replace: true });
         } else {
           navigate('/admin', { replace: true });
         }

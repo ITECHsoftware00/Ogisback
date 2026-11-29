@@ -1,5 +1,12 @@
+import { supabase } from '../supabaseClient';
+
+async function sessionHeaders() {
+  const {data:{session}} = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in again to connect your account.');
+  return {'Content-Type':'application/json', Authorization:'Bearer '+session.access_token};
+}
 const YT_KEY         = import.meta.env.VITE_YOUTUBE_API_KEY;
-const TT_CLIENT_KEY  = import.meta.env.VITE_TIKTOK_CLIENT_KEY;
+
 const FB_APP_ID      = import.meta.env.VITE_FACEBOOK_APP_ID;
 const SUPABASE_URL   = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON  = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -15,27 +22,36 @@ async function generatePKCE() {
 }
 
 export async function getTikTokAuthUrl(redirectUri) {
+  if (new URL(redirectUri).protocol !== 'https:') throw new Error('Open OgisBack on its registered HTTPS website to connect TikTok.');
+  const response = await fetch(SUPABASE_URL + '/functions/v1/tiktok-auth', {
+    method:'POST', headers:await sessionHeaders(), body:JSON.stringify({action:'configuration',redirectUri})
+  });
+  const config = await response.json().catch(() => ({}));
+  if (!response.ok || typeof config.clientKey !== 'string' || !config.clientKey.trim()) {
+    throw new Error('TikTok Login Kit is not configured for this website yet.');
+  }
   const state = crypto.randomUUID();
   const { verifier, challenge } = await generatePKCE();
   sessionStorage.setItem('tt_oauth_state',    state);
   sessionStorage.setItem('tt_code_verifier',  verifier);
   const params = new URLSearchParams({
-    client_key:            TT_CLIENT_KEY,
+    client_key:            config.clientKey,
     response_type:         'code',
-    scope:                 'user.info.basic,user.info.profile',
+    scope:                 'user.info.basic,user.info.profile,user.info.stats',
     redirect_uri:          redirectUri,
     state,
     code_challenge:        challenge,
     code_challenge_method: 'S256',
   });
-  return `https://www.tiktok.com/v2/auth/authorize?${params}`;
+  return `https://www.tiktok.com/v2/auth/authorize/?${params}`;
 }
 
 export async function exchangeTikTokCode(code, redirectUri) {
   const codeVerifier = sessionStorage.getItem('tt_code_verifier') || '';
+  sessionStorage.removeItem('tt_code_verifier');
   const res = await fetch(`${SUPABASE_URL}/functions/v1/tiktok-auth`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await sessionHeaders(),
     body: JSON.stringify({ code, redirectUri, codeVerifier }),
   });
   if (!res.ok) return null;
@@ -75,19 +91,6 @@ export async function fetchYouTubeStats(handle) {
       `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&forUsername=${encodeURIComponent(withoutAt)}&key=${YT_KEY}`
     );
     channel = json?.items?.[0];
-  }
-
-  if (!channel) {
-    const searchJson = await ytFetch(
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(withoutAt)}&maxResults=1&key=${YT_KEY}`
-    );
-    const channelId = searchJson?.items?.[0]?.snippet?.channelId;
-    if (channelId) {
-      json    = await ytFetch(
-        `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&id=${channelId}&key=${YT_KEY}`
-      );
-      channel = json?.items?.[0];
-    }
   }
 
   if (!channel) return null;
@@ -153,7 +156,7 @@ export function getFacebookAuthUrl(redirectUri) {
 export async function exchangeFacebookCode(code, redirectUri, userId) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/facebook-auth`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await sessionHeaders(),
     body: JSON.stringify({ code, redirectUri, userId }),
   });
   if (!res.ok) return null;
@@ -163,10 +166,7 @@ export async function exchangeFacebookCode(code, redirectUri, userId) {
 export async function fetchInstagramAudienceInsights(userId) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/instagram-audience`, {
     method: 'POST',
-    headers: {
-      'Content-Type':  'application/json',
-      'Authorization': `Bearer ${SUPABASE_ANON}`,
-    },
+    headers: await sessionHeaders(),
     body: JSON.stringify({ userId }),
   });
   const json = await res.json();
@@ -184,7 +184,7 @@ export function getYouTubeAnalyticsAuthUrl(redirectUri) {
     client_id:     YT_OAUTH_CLIENT_ID,
     redirect_uri:  redirectUri,
     response_type: 'code',
-    scope:         YT_ANALYTICS_SCOPE,
+    scope:         YT_ANALYTICS_SCOPE + ' https://www.googleapis.com/auth/youtube.readonly',
     access_type:   'offline',        // required to receive a refresh_token
     prompt:        'consent',        // forces refresh_token on repeat consents
     state,
@@ -195,10 +195,7 @@ export function getYouTubeAnalyticsAuthUrl(redirectUri) {
 export async function exchangeYouTubeCode(code, redirectUri, userId) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/youtube-auth`, {
     method: 'POST',
-    headers: {
-      'Content-Type':  'application/json',
-      'Authorization': `Bearer ${SUPABASE_ANON}`,
-    },
+    headers: await sessionHeaders(),
     body: JSON.stringify({ code, redirectUri, userId }),
   });
   const json = await res.json();
@@ -209,10 +206,7 @@ export async function exchangeYouTubeCode(code, redirectUri, userId) {
 export async function fetchYouTubeAudienceInsights(userId) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/youtube-audience`, {
     method: 'POST',
-    headers: {
-      'Content-Type':  'application/json',
-      'Authorization': `Bearer ${SUPABASE_ANON}`,
-    },
+    headers: await sessionHeaders(),
     body: JSON.stringify({ userId }),
   });
   const json = await res.json();

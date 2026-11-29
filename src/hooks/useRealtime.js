@@ -11,19 +11,22 @@ import {
 
 export function useNotifications(userId) {
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const unreadCount = notifications.filter(item => !item.read).length;
+  const [error,setError] = useState(false);
+  const [attempt,setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
 
+    let active = true;
+    setLoading(true); setError(false);
     getNotifications(userId, 40)
       .then(data => {
-        setNotifications(data);
-        setUnreadCount(data.filter(n => !n.read).length);
+        if(active) setNotifications(previous => [...new Map([...data,...previous].map(n=>[n.id,n])).values()].sort((a,b)=>b.created_at.localeCompare(a.created_at)));
       })
-      .catch(console.error)
-      .finally(() => setLoading(false));
+      .catch(()=>{if(active)setError(true);})
+      .finally(() => {if(active)setLoading(false);});
 
     const channel = supabase
       .channel(`notifications:${userId}`)
@@ -37,7 +40,7 @@ export function useNotifications(userId) {
         },
         payload => {
           setNotifications(prev => [payload.new, ...prev]);
-          setUnreadCount(c => c + 1);
+
           toast(payload.new.title, {
             icon: getNotifIcon(payload.new.type),
             duration: 4000,
@@ -56,31 +59,28 @@ export function useNotifications(userId) {
           setNotifications(prev =>
             prev.map(n => n.id === payload.new.id ? { ...n, ...payload.new } : n)
           );
-          setNotifications(prev => {
-            setUnreadCount(prev.filter(n => !n.read).length);
-            return prev;
-          });
+
         }
       )
       .subscribe();
 
-    return () => supabase.removeChannel(channel);
-  }, [userId]);
+    return () => {active=false;supabase.removeChannel(channel);};
+  }, [userId,attempt]);
 
   const markRead = useCallback(async (id) => {
     await markNotificationRead(id);
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-    setUnreadCount(c => Math.max(0, c - 1));
+
   }, []);
 
   const markAllRead = useCallback(async () => {
     if (!userId) return;
     await markAllNotificationsRead(userId);
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    setUnreadCount(0);
+
   }, [userId]);
 
-  return { notifications, unreadCount, markRead, markAllRead, loading };
+  return { notifications, unreadCount, markRead, markAllRead, loading, error, retry:()=>setAttempt(n=>n+1) };
 }
 
 export function useMessages(conversationId) {

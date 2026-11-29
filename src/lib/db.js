@@ -301,10 +301,10 @@ export async function getMessages(conversationId, limit = 50) {
     .from('messages')
     .select('*')
     .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return data || [];
+  return (data || []).reverse();
 }
 
 export async function deleteMessage(messageId) {
@@ -352,11 +352,13 @@ export async function getNotifications(userId, limit = 20) {
 }
 
 export async function markNotificationRead(id) {
-  await supabase.from('notifications').update({ read: true }).eq('id', id);
+  const {error} = await supabase.from('notifications').update({ read: true }).eq('id', id);
+  if (error) throw error;
 }
 
 export async function markAllNotificationsRead(userId) {
-  await supabase.from('notifications').update({ read: true }).eq('user_id', userId).eq('read', false);
+  const {error} = await supabase.from('notifications').update({ read: true }).eq('user_id', userId).eq('read', false);
+  if (error) throw error;
 }
 
 export async function createNotification(userId, type, title, message, link = null) {
@@ -389,7 +391,7 @@ export async function getWithdrawals(creatorId) {
 export async function getContentPosts({ creatorId, limit = 30, offset = 0 } = {}) {
   let query = supabase
     .from('content_posts')
-    .select('*, creator_profiles(username, name, avatar_url, verified)')
+    .select('*, creator_profiles(username, name, avatar_url, verified, niche)')
     .eq('status', 'published')
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1);

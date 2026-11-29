@@ -36,10 +36,6 @@ const PLAN_META = {
   },
 };
 
-const PLAN_PRICE = {
-  creator: { mini: { monthly: 9.99, annual: 7.99 }, max: { monthly: 29.99, annual: 23.99 } },
-  brand:   { mini: { monthly: 49,   annual: 39   }, max: { monthly: 149,   annual: 119   } },
-};
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -65,7 +61,6 @@ export default function SubscriptionBilling({ role }) {
   const PlanIcon = planMeta.icon;
   const isPaid = currentPlan !== 'free';
   const billingCycle = sub?.billing_cycle ?? 'monthly';
-  const price = isPaid ? PLAN_PRICE[role]?.[currentPlan]?.[billingCycle] : 0;
 
   const handleManage = async () => {
     setPortalLoading(true);
@@ -100,6 +95,8 @@ export default function SubscriptionBilling({ role }) {
     );
   }
 
+  if (role === 'brand' && !sub) return <p className="text-sm">Your brand workspace does not require a creator membership.</p>;
+
   return (
     <div className="space-y-4">
       {/* Current plan card */}
@@ -130,7 +127,7 @@ export default function SubscriptionBilling({ role }) {
               </div>
               <p className="text-xs text-gray-500 mt-0.5">
                 {isPaid
-                  ? `$${price}/mo · billed ${billingCycle}`
+                  ? `Billed ${billingCycle} · See invoices for your rate`
                   : 'No charge — free forever'}
               </p>
             </div>
@@ -160,9 +157,9 @@ export default function SubscriptionBilling({ role }) {
           {!isPaid ? (
             <>
               <Link to="/pricing" className="btn btn-primary btn-sm">
-                <Zap size={14} /> Upgrade Plan <ArrowRight size={13} />
+                <Zap size={14} /> View plans <ArrowRight size={13} />
               </Link>
-              <p className="text-xs text-gray-400 self-center">Unlock lower fees, AI tools & more</p>
+              <p className="text-xs text-gray-400 self-center">Compare monthly subscriptions</p>
             </>
           ) : (
             <>
@@ -175,9 +172,9 @@ export default function SubscriptionBilling({ role }) {
                   ? <><Loader2 size={13} className="animate-spin" /> Opening…</>
                   : <><ExternalLink size={13} /> Manage Billing</>}
               </button>
-              <Link to="/pricing" className="btn btn-ghost btn-sm text-primary">
-                <Crown size={13} /> {currentPlan === 'mini' ? 'Upgrade to Max' : 'View Plans'}
-              </Link>
+              {role === 'creator' && <Link to="/pricing" className="btn btn-ghost btn-sm text-primary">
+                <Crown size={13} /> View creator plans
+              </Link>}
               {!sub?.cancel_at_period_end && (
                 <button
                   onClick={handleCancel}
@@ -193,70 +190,6 @@ export default function SubscriptionBilling({ role }) {
           )}
         </div>
       </motion.div>
-
-      {/* How subscription payments work */}
-      <div className="card p-6">
-        <h3 className="font-heading font-semibold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
-          <CreditCard size={16} className="text-brand" /> How Subscription Payments Work
-        </h3>
-        <div className="space-y-0">
-          {[
-            {
-              icon: '1',
-              title: 'Pick your plan',
-              desc: 'Choose Mini or Max on the Pricing page. 7-day free trial on your first paid plan.',
-              color: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600',
-            },
-            {
-              icon: '2',
-              title: 'Stripe secure checkout',
-              desc: "You're redirected to Stripe's hosted page. Enter your card — OgisBack never sees your card number.",
-              color: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600',
-            },
-            {
-              icon: '3',
-              title: 'Instant plan activation',
-              desc: 'Stripe confirms payment → your plan upgrades within seconds. Lower fee applies to your next deal immediately.',
-              color: 'bg-green-100 dark:bg-green-900/30 text-green-600',
-            },
-            {
-              icon: '4',
-              title: 'Auto-renews monthly or annually',
-              desc: 'Stripe charges your card on the same date each cycle. Cancel anytime — you keep the plan until period ends.',
-              color: 'bg-orange-100 dark:bg-orange-900/30 text-orange-600',
-            },
-          ].map((step, i, arr) => (
-            <div key={i} className="flex gap-4 relative">
-              <div className="flex flex-col items-center">
-                <div className={`w-8 h-8 rounded-full ${step.color} flex items-center justify-center text-sm font-bold flex-shrink-0 z-10`}>
-                  {step.icon}
-                </div>
-                {i < arr.length - 1 && (
-                  <div className="w-px flex-1 bg-gray-200 dark:bg-gray-700 my-1" />
-                )}
-              </div>
-              <div className={`pb-${i < arr.length - 1 ? '5' : '0'} pt-1`}>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">{step.title}</p>
-                <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{step.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Security badges */}
-        <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap gap-3">
-          {[
-            '🔒 Powered by Stripe',
-            '🛡️ PCI DSS Level 1',
-            '🔁 Cancel anytime',
-            '💸 7-day free trial',
-          ].map(badge => (
-            <span key={badge} className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 px-3 py-1.5 rounded-full font-medium">
-              {badge}
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* Billing portal note if paid */}
       {isPaid && (

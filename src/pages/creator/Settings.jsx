@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Moon, Shield, LogOut, ChevronRight, Trash2, X,
-  Eye, EyeOff, Lock, AlertTriangle, CreditCard,
+  Eye, EyeOff, Lock, AlertTriangle, CreditCard, Receipt,
   BellRing, UserCog, User, Bell,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -197,6 +197,16 @@ export default function CreatorSettings() {
                 right={
                   <button onClick={() => navigate('/creator/withdraw')} className="flex items-center gap-1 text-sm text-creator font-medium hover:text-creator-600 transition-colors">
                     Manage <ChevronRight size={14} />
+                  </button>
+                }
+              />
+              <Row
+                icon={Receipt}
+                label="Billing & Invoices"
+                desc="Full payment history, receipts and Stripe portal"
+                right={
+                  <button onClick={() => navigate('/creator/billing')} className="flex items-center gap-1 text-sm text-creator font-medium hover:text-creator-600 transition-colors">
+                    Open <ChevronRight size={14} />
                   </button>
                 }
               />

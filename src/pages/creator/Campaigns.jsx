@@ -1,163 +1,74 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Search, Megaphone } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { Search, ArrowUpRight, X, CalendarDays } from 'lucide-react';
 import toast from 'react-hot-toast';
-import DashboardLayout from '../../components/layout/DashboardLayout';
-import CampaignCard from '../../components/CampaignCard';
-import EmptyState from '../../components/ui/EmptyState';
-import Modal from '../../components/ui/Modal';
-import SEO from '../../components/SEO';
+import WorkState from '../../components/work/WorkState';
+import WorkAvatar from '../../components/work/WorkAvatar';
 import { getCampaigns, getCreatorApplications, applyToCampaign } from '../../lib/db';
-import { normalizeCampaign } from '../../lib/normalize';
+import { normalizeCampaign, formatCurrency } from '../../lib/normalize';
+import { validateApplication } from '../../lib/work';
 import { useAuth } from '../../context/AuthContext';
 
-export default function CreatorCampaigns() {
-  const { user } = useAuth();
-  const [search, setSearch] = useState('');
-  const [tab, setTab] = useState('browse');
-  const [selected, setSelected] = useState(null);
-  const [applying, setApplying] = useState(false);
-  const [applyNote, setApplyNote] = useState('');
-  const [proposedRate, setProposedRate] = useState('');
-  const [campaigns, setCampaigns] = useState([]);
-  const [applications, setApplications] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    getCampaigns({ status: 'active', limit: 50 })
-      .then(data => setCampaigns(data.map(normalizeCampaign)))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    getCreatorApplications(user.id)
-      .then(data => setApplications(data))
-      .catch(() => {});
-  }, [user?.id]);
-
-  const filtered = campaigns.filter(c =>
-    !search || c.title.toLowerCase().includes(search.toLowerCase()) || c.brand.toLowerCase().includes(search.toLowerCase())
-  );
-
-  // Transform applications into a shape CampaignCard can render
-  const appliedCampaigns = applications.map(app => ({
-    id: app.campaign_id,
-    title: app.campaigns?.title || 'Campaign',
-    brand: app.campaigns?.brand_profiles?.name || 'Brand',
-    brandLogo: app.campaigns?.brand_profiles?.logo_url || `https://i.pravatar.cc/40?u=${app.campaign_id}`,
-    budget: { min: app.campaigns?.budget_min || 0, max: app.campaigns?.budget_max || 0 },
-    niche: [],
-    platforms: [],
-    status: 'active',
-    applicationStatus: app.status,
-  }));
-
-  const handleApply = async () => {
-    if (!applyNote.trim()) { toast.error('Please write a short pitch'); return; }
-    if (!user?.id) { toast.error('You must be logged in to apply'); return; }
-    setApplying(true);
-    try {
-      await applyToCampaign(selected.id, user.id, applyNote.trim(), proposedRate ? parseFloat(proposedRate) : null);
-      toast.success('Application submitted! The brand will review your profile.');
-      // Refresh applications
-      const data = await getCreatorApplications(user.id);
-      setApplications(data);
-      setSelected(null);
-      setApplyNote('');
-      setProposedRate('');
-    } catch (err) {
-      toast.error(err.message || 'Failed to apply. Please try again.');
-    } finally {
-      setApplying(false);
-    }
+function ApplicationDialog({campaign, userId, onClose, onApplied}) {
+  const dialog = useRef(null);
+  const pending = useRef(false);
+  const [note,setNote] = useState('');
+  const [rate,setRate] = useState('');
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState('');
+  useEffect(()=>{const element=dialog.current;element.showModal();return()=>element.close();},[]);
+  const close = () => { if (!pending.current) onClose(); };
+  const submit = async event => {
+    event.preventDefault();
+    if (pending.current) return;
+    const validation = validateApplication(note,rate);
+    if (validation) {setError(validation);return;}
+    pending.current=true;setSaving(true);setError('');
+    try {await applyToCampaign(campaign.id,userId,note.trim(),rate === '' ? null : Number(rate));onApplied(campaign);toast.success('Application submitted');onClose();}
+    catch(err){setError(err.message || 'Could not submit your application. Your pitch is still here.');}
+    finally {pending.current=false;setSaving(false);}
   };
+  return <dialog ref={dialog} className="work-dialog" aria-labelledby="work-apply-title" onCancel={event=>{event.preventDefault();close();}} onClose={()=>{if(!dialog.current?.open)close();}}>
+    <div className="work-dialog-heading"><div><p>Campaign application</p><h2 id="work-apply-title">{campaign.title}</h2></div><button type="button" aria-label="Close application" disabled={saving} onClick={close}><X size={20}/></button></div>
+    <div className="work-brand-line"><WorkAvatar src={campaign.brand_profiles?.logo_url} name={campaign.brand}/><div><strong>{campaign.brand}</strong><p>{formatCurrency(campaign.budget.min)} – {formatCurrency(campaign.budget.max)}</p></div></div>
+    <form onSubmit={submit}><fieldset disabled={saving} className="space-y-5"><div><label className="label" htmlFor="work-application-pitch">Your pitch</label><textarea id="work-application-pitch" className="input" rows={5} required value={note} onChange={event=>setNote(event.target.value)} placeholder="Why is this collaboration a good fit? Share your idea and the audience you can reach."/></div><div><label className="label" htmlFor="work-application-rate">Proposed rate (USD, optional)</label><input id="work-application-rate" type="number" min="0" step="0.01" className="input" value={rate} onChange={event=>setRate(event.target.value)}/></div>{error && <p className="work-error" role="alert">{error}</p>}<div className="work-form-actions"><button type="button" className="btn btn-outline btn-md" onClick={close}>Cancel</button><button type="submit" className="btn btn-creator btn-md">{saving?'Submitting…':'Submit application'}</button></div></fieldset></form>
+  </dialog>;
+}
 
-  return (
-    <DashboardLayout>
-      <SEO title="Campaigns" noindex={true} />
-      <div className="page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="page-title">Campaigns</h1>
-          <p className="page-subtitle">{campaigns.length} active campaigns matching your profile</p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 bg-white dark:bg-[#111118] border border-gray-100 dark:border-gray-800 rounded-xl p-1 mb-6 w-fit">
-        {['browse', 'applied'].map(t => (
-          <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-sm font-semibold capitalize transition-all ${tab === t ? 'bg-creator text-white' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
-            {t} {t === 'applied' && `(${applications.length})`}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'browse' && (
-        <>
-          <div className="relative max-w-md mb-6">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search campaigns or brands..." className="input pl-10" />
-          </div>
-          {loading ? (
-            <div className="text-center py-16 text-gray-400">Loading campaigns...</div>
-          ) : filtered.length === 0 ? (
-            <EmptyState icon={Megaphone} title="No campaigns found" description="Try adjusting your search or check back later." />
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filtered.map(c => (
-                <CampaignCard key={c.id} campaign={c} onApply={() => setSelected(c)} />
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      {tab === 'applied' && (
-        appliedCampaigns.length === 0 ? (
-          <EmptyState icon={Megaphone} title="No applications yet" description="Browse active campaigns and apply to start getting brand deals." action={<button onClick={() => setTab('browse')} className="btn btn-creator btn-md">Browse Campaigns</button>} />
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {appliedCampaigns.map(c => (
-              <div key={c.id} className="relative">
-                <CampaignCard campaign={c} />
-                <div className={`absolute top-3 left-3 text-white text-[10px] font-bold px-2 py-0.5 rounded-full ${c.applicationStatus === 'accepted' ? 'bg-green-500' : c.applicationStatus === 'rejected' ? 'bg-red-500' : 'bg-primary'}`}>
-                  {c.applicationStatus === 'accepted' ? 'Accepted' : c.applicationStatus === 'rejected' ? 'Rejected' : 'Applied'}
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      )}
-
-      {/* Apply Modal */}
-      <Modal isOpen={!!selected} onClose={() => setSelected(null)} title={`Apply to: ${selected?.title}`}>
-        {selected && (
-          <div>
-            <div className="flex items-center gap-3 mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-xl">
-              <img src={selected.brandLogo} alt="" className="w-10 h-10 rounded-xl object-cover" />
-              <div>
-                <p className="font-semibold text-sm text-gray-900 dark:text-white">{selected.brand}</p>
-                <p className="text-xs text-gray-500">${selected.budget.min.toLocaleString()} – ${selected.budget.max.toLocaleString()}</p>
-              </div>
-            </div>
-            <div className="form-group mb-4">
-              <label className="label">Your pitch to the brand *</label>
-              <textarea value={applyNote} onChange={e => setApplyNote(e.target.value)} placeholder="Tell the brand why you're a great fit. Mention your audience, past collabs, and ideas for the campaign..." rows={5} className="input resize-none" />
-            </div>
-            <div className="form-group mb-6">
-              <label className="label">Your proposed rate ($)</label>
-              <input type="number" value={proposedRate} onChange={e => setProposedRate(e.target.value)} placeholder={`Suggested: ${selected.budget.min}`} className="input" />
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setSelected(null)} className="btn btn-outline btn-md flex-1">Cancel</button>
-              <button onClick={handleApply} disabled={applying} className="btn btn-creator btn-md flex-1 disabled:opacity-70">
-                {applying ? 'Submitting...' : 'Submit Application'}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
-    </DashboardLayout>
-  );
+export default function CreatorCampaigns() {
+  const {user}=useAuth();
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(timer);},[]);
+  const [search,setSearch]=useState('');
+  const [tab,setTab]=useState('browse');
+  const [selected,setSelected]=useState(null);
+  const [campaigns,setCampaigns]=useState([]);
+  const [applications,setApplications]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [reload,setReload]=useState(0);
+  useEffect(()=>{
+    if(!user?.id)return;
+    let alive=true;
+    Promise.all([getCampaigns({status:'active',limit:50}),getCreatorApplications(user.id)])
+      .then(([rows,apps])=>{if(alive){setCampaigns(rows.map(normalizeCampaign));setApplications(apps);}})
+      .catch(()=>{if(alive)setError('We could not load campaigns and applications. Please try again.');})
+      .finally(()=>{if(alive)setLoading(false);});
+    return()=>{alive=false;};
+  },[user?.id,reload]);
+  const retry=()=>{setLoading(true);setError('');setReload(value=>value+1);};
+  const term=search.trim().toLowerCase();
+  const filtered=campaigns.filter(c=>!term || [c.title,c.brand].some(value=>(value||'').toLowerCase().includes(term)));
+  const applied=campaign=>setApplications(current=>[{campaign_id:campaign.id,status:'pending',campaigns:{title:campaign.title,budget_min:campaign.budget.min,budget_max:campaign.budget.max,brand_profiles:campaign.brand_profiles}},...current]);
+  return <div className="work-panel-content">
+    <div className="work-panel-heading"><div><h2>Discover your next collaboration</h2><p>Explore brand campaigns and keep track of your applications.</p></div></div>
+    <div className="work-toolbar"><div className="work-segmented" aria-label="Campaign view"><button type="button" aria-pressed={tab==='browse'} onClick={()=>setTab('browse')}>Browse campaigns</button><button type="button" aria-pressed={tab==='applied'} onClick={()=>setTab('applied')}>My applications <span>{loading || error ? '—' : applications.length}</span></button></div>{tab==='browse' && <label className="work-search"><Search size={17}/><input aria-label="Search campaigns" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search campaigns or brands"/></label>}</div>
+    {loading || error ? <WorkState loading={loading} error={error} onRetry={retry}/> : tab==='browse' ? filtered.length===0 ? <WorkState title="No campaigns found" description={search?'Try another campaign or brand name.':'New opportunities will appear here when brands publish campaigns.'} action={search && <button className="btn btn-outline btn-md" onClick={()=>setSearch('')}>Clear search</button>}/> : <div className="work-campaign-grid">{filtered.map(campaign=>{
+      const application=applications.find(app=>app.campaign_id===campaign.id);
+      const validDeadline=campaign.deadline && Number.isFinite(Date.parse(campaign.deadline));
+      const expired=validDeadline && Date.parse(campaign.deadline)<now;
+      return <article key={campaign.id} className="card work-campaign-card">{campaign.image && <img className="work-campaign-image" src={campaign.image} alt=""/>}<div className="work-campaign-body"><div className="work-brand-line"><WorkAvatar src={campaign.brand_profiles?.logo_url} name={campaign.brand}/><div><strong>{campaign.brand}</strong><p>{campaign.platforms.join(' · ') || 'Brand collaboration'}</p></div></div><h3><Link to={'/creator/campaigns/'+campaign.id}>{campaign.title}</Link></h3><p className="work-campaign-description">{campaign.description || 'View the campaign to explore the brief and deliverables.'}</p><div className="work-niches">{campaign.niche.slice(0,3).map(niche=><span className="badge-primary" key={niche}>{niche}</span>)}</div><div className="work-campaign-facts"><div><span>Campaign budget</span><strong>{formatCurrency(campaign.budget.min)} – {formatCurrency(campaign.budget.max)}</strong></div><span><CalendarDays size={14}/>{validDeadline ? new Date(campaign.deadline).toLocaleDateString(undefined,{day:'numeric',month:'short'}) : 'Open deadline'}</span></div><div className="work-card-actions"><Link to={'/creator/campaigns/'+campaign.id} className="work-text-link">View brief <ArrowUpRight size={15}/></Link><button type="button" className="btn btn-creator btn-sm" disabled={Boolean(application)||expired} onClick={()=>setSelected(campaign)}>{application?'Applied':expired?'Closed':'Apply now'}</button></div></div></article>;
+    })}</div> : applications.length===0 ? <WorkState title="Your next collaboration starts with a hello" description="Find a campaign that fits your style and send the brand your idea." action={<button type="button" className="btn btn-creator btn-md" onClick={()=>setTab('browse')}>Browse campaigns</button>}/> : <div className="work-application-list">{applications.map(app=><Link key={app.id || app.campaign_id} to={'/creator/campaigns/'+app.campaign_id} className="card work-application-row"><WorkAvatar src={app.campaigns?.brand_profiles?.logo_url} name={app.campaigns?.brand_profiles?.name}/><div><h3>{app.campaigns?.title || 'Campaign'}</h3><p>{app.campaigns?.brand_profiles?.name || 'Brand'}</p></div><span className="badge-primary">{app.status==='pending'?'Applied':app.status}</span><ArrowUpRight size={17}/></Link>)}</div>}
+    {selected && <ApplicationDialog campaign={selected} userId={user.id} onClose={()=>setSelected(null)} onApplied={applied}/>}
+  </div>;
 }

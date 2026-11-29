@@ -129,14 +129,28 @@ Deno.serve(async (req) => {
         if (txType === 'wallet_topup') {
           const amount = pi.amount / 100;
 
+          // Stripe retries webhooks on any non-2xx — credit once per PaymentIntent
+          const { data: already } = await supabase
+            .from('wallet_transactions')
+            .select('id')
+            .eq('stripe_payment_intent_id', pi.id)
+            .eq('type', 'topup')
+            .maybeSingle();
+
+          if (already) {
+            console.log(`Top-up already processed, skipping: ${pi.id}`);
+            break;
+          }
+
           // Credit brand wallet
-          await supabase.rpc('topup_brand_wallet', {
+          const { error: topupError } = await supabase.rpc('topup_brand_wallet', {
             p_brand_id: userId,
             p_amount: amount,
           });
+          if (topupError) throw new Error(`topup_brand_wallet failed: ${topupError.message}`);
 
           // Log transaction
-          await supabase.from('wallet_transactions').insert({
+          const { error: logError } = await supabase.from('wallet_transactions').insert({
             user_id: userId,
             type: 'topup',
             amount,
@@ -144,6 +158,7 @@ Deno.serve(async (req) => {
             stripe_payment_intent_id: pi.id,
             status: 'completed',
           });
+          if (logError) throw new Error(`top-up ledger insert failed: ${logError.message}`);
 
           console.log(`Wallet top-up: user=${userId} amount=${amount}`);
           break;

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Calendar, DollarSign, Users, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import DashboardLayout from '../../components/layout/DashboardLayout';
+import WorkLayout from '../../components/work/WorkLayout';
 import { NicheBadge } from '../../components/ui/Badge';
 import Modal from '../../components/ui/Modal';
 import SEO from '../../components/SEO';
@@ -45,15 +45,15 @@ export default function CreatorCampaignDetail() {
     } catch (err) { toast.error(err.message || 'Failed to apply'); } finally { setApplying(false); }
   };
 
-  if (loading) return <DashboardLayout><div className="text-center py-24 text-gray-400">Loading...</div></DashboardLayout>;
-  if (!campaign) return <DashboardLayout><div className="text-center py-24"><p className="font-heading font-bold text-xl mb-4">Campaign not found</p><Link to="/creator/campaigns" className="btn btn-creator btn-md">Back</Link></div></DashboardLayout>;
+  if (loading) return <WorkLayout section="campaigns"><div className="text-center py-24 text-gray-400">Loading...</div></WorkLayout>;
+  if (!campaign) return <WorkLayout section="campaigns"><div className="text-center py-24"><p className="font-heading font-bold text-xl mb-4">Campaign not found</p><Link to="/creator/work?view=campaigns" className="btn btn-creator btn-md">Back</Link></div></WorkLayout>;
 
   const daysLeft = campaign.deadline ? Math.max(0, Math.ceil((new Date(campaign.deadline) - Date.now()) / 86400000)) : null;
 
   return (
-    <DashboardLayout>
+    <WorkLayout section="campaigns">
       <SEO title="Campaign Details" noindex={true} />
-      <Link to="/creator/campaigns" className="inline-flex items-center gap-2 text-gray-500 hover:text-primary text-sm mb-6 transition-colors">
+      <Link to="/creator/work?view=campaigns" className="inline-flex items-center gap-2 text-gray-500 hover:text-primary text-sm mb-6 transition-colors">
         <ArrowLeft size={16} /> Back to campaigns
       </Link>
 
@@ -145,6 +145,6 @@ export default function CreatorCampaignDetail() {
           </div>
         </div>
       </Modal>
-    </DashboardLayout>
+    </WorkLayout>
   );
 }

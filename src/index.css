@@ -8,11 +8,11 @@
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body {
-    @apply bg-[#FAFAFA] text-[#1A1A2E] font-body antialiased;
+    @apply bg-[#F4F2F7] text-[#1A1A2E] font-body antialiased;
     margin: 0;
   }
   body.dark {
-    @apply bg-[#0A0A0F] text-[#E2E8F0];
+    @apply bg-[#08070D] text-[#E2E8F0];
   }
   h1, h2, h3, h4, h5, h6 { @apply font-heading; }
   #root { width: 100%; min-height: 100vh; }
@@ -37,12 +37,12 @@
   .btn-xl  { @apply px-8 py-4 text-lg rounded-2xl; }
 
   /* ─── Cards ───────────────────────────────────────────── */
-  .card       { @apply bg-white rounded-2xl shadow-card border border-gray-100 overflow-hidden dark:bg-[#111118] dark:border-gray-800; }
-  .card-hover { @apply card transition-all duration-300 hover:shadow-card-hover hover:-translate-y-0.5 cursor-pointer; }
-  .glass      { @apply backdrop-blur-md bg-white/80 border border-white/20 dark:bg-[#111118]/80 dark:border-white/10; }
+  .card       { @apply bg-white/60 backdrop-blur-xl rounded-2xl shadow-card border border-white/40 overflow-hidden dark:bg-white/[0.04] dark:border-white/[0.08] dark:backdrop-blur-xl; }
+  .card-hover { @apply card transition-all duration-300 hover:shadow-card-hover hover:-translate-y-0.5 hover:bg-white/80 dark:hover:bg-white/[0.07] cursor-pointer; }
+  .glass      { @apply backdrop-blur-2xl bg-white/70 border border-white/30 dark:bg-[#111118]/70 dark:border-white/[0.06]; }
 
   /* ─── Forms ───────────────────────────────────────────── */
-  .input      { @apply w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 text-sm font-body placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200 dark:bg-[#111118] dark:border-gray-700 dark:text-gray-100 dark:placeholder-gray-500; }
+  .input      { @apply w-full px-4 py-3 rounded-xl border border-white/40 bg-white/50 backdrop-blur-sm text-gray-900 text-sm font-body placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all duration-200 dark:bg-white/[0.04] dark:border-white/[0.1] dark:text-gray-100 dark:placeholder-gray-500; }
   .label      { @apply block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300; }
   .form-group { @apply flex flex-col gap-1; }
 
@@ -110,3 +110,19 @@
     animation: shimmer 1.5s infinite;
   }
 }
+
+:root { --market-plum:#352733; --market-paper:#faf7f1; --market-sand:#efe4d5; --market-text:#332833; --market-rule:#dbd3cb; --market-action:#453140; --market-action-ink:#fffaf4; }
+.dark { --market-paper:#191619; --market-sand:#302730; --market-text:#f9f1e8; --market-rule:#514450; --market-action:#eadccc; --market-action-ink:#332833; }
+.join-action {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  padding:0 1.25rem; border-radius:12px; color:white; font-weight:650; font-size:.925rem;
+  color:var(--market-action-ink); background:var(--market-action); border:1px solid transparent;
+  box-shadow:0 2px 5px #36194b24; white-space:nowrap;
+}
+.join-action:hover { background:color-mix(in srgb,var(--market-action) 90%,var(--market-action-ink)); }
+.join-action:focus-visible { outline:3px solid #a98372; outline-offset:3px; }
+.join-action:disabled { opacity:.65; cursor:wait; }
+.join-action-wide { width:100%; min-height:48px; margin-top:.25rem; }
+.join-input { display:block; width:100%; margin-top:6px; padding:10px 12px; min-height:44px; border:1px solid #bfc1cc; border-radius:10px; color:inherit; background:transparent; }
+.join-input:focus-visible { outline:2px solid #8954bf; outline-offset:1px; }
+.dark .join-input { border-color:#565364; }

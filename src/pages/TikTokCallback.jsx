@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { exchangeTikTokCode } from '../lib/socialApi';
 import { updateCreatorProfile } from '../lib/db';
@@ -8,34 +8,39 @@ import toast from 'react-hot-toast';
 export default function TikTokCallback() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const started = useRef(false);
   const [status, setStatus] = useState('Connecting TikTok…');
 
   useEffect(() => {
+    if (loading || started.current) return;
+    started.current = true;
+    if (!user?.id) { toast.error('Sign in and reconnect your account.'); navigate('/login',{replace:true}); return; }
     const code  = params.get('code');
     const state = params.get('state');
     const error = params.get('error');
 
     if (error) {
       toast.error('TikTok connection cancelled');
-      navigate('/creator/settings');
+      navigate('/creator/profile/edit');
       return;
     }
 
     const savedState = sessionStorage.getItem('tt_oauth_state');
-    if (!code || state !== savedState) {
+    if (!code || !state || !savedState || state !== savedState) {
       toast.error('Invalid TikTok callback');
-      navigate('/creator/settings');
+      navigate('/creator/profile/edit');
       return;
     }
 
+    sessionStorage.removeItem('tt_oauth_state');
     const redirectUri = `${window.location.origin}/auth/tiktok`;
 
     exchangeTikTokCode(code, redirectUri).then(async (data) => {
       if (!data || data.error) {
         setStatus('Failed to connect TikTok');
         toast.error('Could not connect TikTok. Try again.');
-        navigate('/creator/settings');
+        navigate('/creator/profile/edit');
         return;
       }
 
@@ -46,11 +51,11 @@ export default function TikTokCallback() {
         });
       }
 
-      sessionStorage.removeItem('tt_oauth_state');
+      
       toast.success(`TikTok connected! ${(data.followerCount || 0).toLocaleString()} followers synced.`);
-      navigate('/creator/settings');
-    });
-  }, []); // eslint-disable-line
+      navigate('/creator/profile/edit');
+    }).catch(() => { toast.error('TikTok could not finish connecting. Please try again.'); navigate('/creator/profile/edit'); });
+  }, [loading,user?.id]); // eslint-disable-line
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] dark:bg-[#0A0A0F]">

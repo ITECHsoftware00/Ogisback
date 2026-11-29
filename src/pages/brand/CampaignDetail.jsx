@@ -6,8 +6,8 @@ import DashboardLayout from '../../components/layout/DashboardLayout';
 import { NicheBadge } from '../../components/ui/Badge';
 import SEO from '../../components/SEO';
 import { useAuth } from '../../context/AuthContext';
-import { getCampaignById, getCampaignApplications, updateApplicationStatus, createOrder, getOrCreateConversation } from '../../lib/db';
-import { createEscrow, getFeeRate } from '../../lib/payments';
+import { getCampaignById, getCampaignApplications, updateApplicationStatus, getOrCreateConversation } from '../../lib/db';
+import { fundHire } from '../../lib/payments';
 import { normalizeCampaign, normalizeCreator, formatCurrency } from '../../lib/normalize';
 
 export default function BrandCampaignDetail() {
@@ -29,17 +29,7 @@ export default function BrandCampaignDetail() {
   const handleAccept = async (app) => {
     if (!user?.id) return;
     try {
-      await updateApplicationStatus(app.id, 'accepted');
-      const order = await createOrder({
-        creator_id: app.creator_id,
-        brand_id: user.id,
-        title: campaign.title,
-        amount: app.proposed_rate || campaign.budget?.max || 0,
-        deliverables: campaign.deliverables || [],
-        due_date: campaign.deadline || null,
-        status: 'active',
-      });
-      await createEscrow({ orderId: order.id, brandId: user.id, creatorId: app.creator_id, amount: order.amount, feeRate: getFeeRate(user?.plan) });
+      await fundHire({requestId:app.id,applicationId:app.id});
       setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'accepted' } : a));
       toast.success(`${app.creator_profiles?.name} hired! Funds held in escrow.`);
       navigate('/brand/orders');

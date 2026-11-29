@@ -7,6 +7,7 @@ import {
   Search, TrendingUp, Flame, Clock, Plus, Tag, ChevronRight,
   X, Send, ArrowLeft, Loader2,
 } from 'lucide-react';
+import './community.css';
 import Navbar from '../components/layout/Navbar';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -209,7 +210,7 @@ export default function Forum() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0F]">
+    <div className="community-page min-h-screen">
       <SEO
         title="Community Forum — Tips, Collabs & Creator Talk"
         description="Join the OgisBack community. Share creator tips, find brand collaboration advice, discuss pricing strategies, and connect with other influencers and marketers."
@@ -218,10 +219,10 @@ export default function Forum() {
       <Navbar />
 
       {/* Hero banner */}
-      <div className="bg-gradient-to-r from-primary via-primary-600 to-creator py-10 px-4">
+      <div className="community-cover">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-heading font-extrabold text-white mb-1">OgisBack Community</h1>
+            <h1 className="text-3xl font-heading font-extrabold text-white mb-1">OgisBack <em>Community.</em></h1>
             <p className="text-white/70 text-sm">Tips, deals, pricing help — from creators and brands who've been there.</p>
           </div>
           <div className="flex items-center gap-3">
@@ -236,7 +237,7 @@ export default function Forum() {
                 if (!isLoggedIn) { toast.error('Sign in to post in the forum'); return; }
                 setShowNewPost(true);
               }}
-              className="btn bg-white text-primary btn-md font-bold hover:bg-white/90 shadow-lg"
+              className="community-compose"
             >
               <Plus size={15} /> New Post
             </button>
@@ -249,7 +250,7 @@ export default function Forum() {
           {/* ── Main feed ── */}
           <div className="flex-1 min-w-0">
             {/* Search + Sort */}
-            <div className="flex gap-3 mb-5">
+            <div className="community-toolbar flex gap-3 mb-5">
               <div className="relative flex-1">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -257,7 +258,7 @@ export default function Forum() {
                   onChange={e => setSearchInput(e.target.value)}
                   onKeyDown={handleSearchKey}
                   onBlur={() => setSearch(searchInput)}
-                  placeholder="Search discussions…"
+                  aria-label="Search discussions" placeholder="Search discussions…"
                   className="input pl-9 py-2.5"
                 />
               </div>
@@ -385,7 +386,7 @@ export default function Forum() {
               <div className="space-y-2">
                 {[
                   { label: 'Pricing Plans',    to: '/pricing' },
-                  { label: 'Explore Creators', to: '/explore' },
+                  { label: 'Explore Creators', to: '/discover' },
                   { label: 'Post a Campaign',  to: '/signup' },
                   { label: 'Creator Login',    to: '/login' },
                 ].map(l => (
@@ -554,7 +555,7 @@ export default function Forum() {
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative bg-white dark:bg-[#111118] rounded-2xl shadow-2xl w-full max-w-lg p-6 z-10"
+              className="community-editor relative rounded-2xl shadow-2xl w-full max-w-lg p-6 z-10"
             >
               <div className="flex items-center justify-between mb-5">
                 <h2 className="font-heading font-bold text-gray-900 dark:text-white">New Discussion</h2>
@@ -563,9 +564,9 @@ export default function Forum() {
 
               <div className="space-y-4">
                 <div className="form-group">
-                  <label className="label">Title <span className="text-red-400">*</span></label>
+                  <label className="label" htmlFor="discussion-title">Title <span className="text-red-400">*</span></label>
                   <input
-                    value={newPost.title}
+                    id="discussion-title" value={newPost.title}
                     onChange={e => setNewPost(p => ({ ...p, title: e.target.value }))}
                     placeholder="What's your discussion about?"
                     className="input"
@@ -574,9 +575,9 @@ export default function Forum() {
                 </div>
 
                 <div className="form-group">
-                  <label className="label">Category</label>
+                  <label className="label" htmlFor="discussion-category">Category</label>
                   <select
-                    value={newPost.category}
+                    id="discussion-category" value={newPost.category}
                     onChange={e => setNewPost(p => ({ ...p, category: e.target.value }))}
                     className="input appearance-none cursor-pointer"
                   >
@@ -587,9 +588,9 @@ export default function Forum() {
                 </div>
 
                 <div className="form-group">
-                  <label className="label">Body <span className="text-red-400">*</span></label>
+                  <label className="label" htmlFor="discussion-body">Discussion <span className="text-red-400">*</span></label>
                   <textarea
-                    value={newPost.body}
+                    id="discussion-body" value={newPost.body}
                     onChange={e => setNewPost(p => ({ ...p, body: e.target.value }))}
                     placeholder="Share your experience, question, or insight…"
                     rows={6}
@@ -598,9 +599,9 @@ export default function Forum() {
                 </div>
 
                 <div className="form-group">
-                  <label className="label">Tags <span className="text-xs text-gray-400 font-normal">(comma-separated)</span></label>
+                  <label className="label" htmlFor="discussion-tags">Tags <span className="text-xs text-gray-400 font-normal">(comma-separated)</span></label>
                   <input
-                    value={newPost.tags}
+                    id="discussion-tags" value={newPost.tags}
                     onChange={e => setNewPost(p => ({ ...p, tags: e.target.value }))}
                     placeholder="e.g. pricing, growth, beauty"
                     className="input"

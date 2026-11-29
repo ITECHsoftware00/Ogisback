@@ -39,7 +39,13 @@ serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
   try {
-    const { userId } = await req.json().catch(() => ({}));
+    const token = req.headers.get('Authorization')?.replace(/^Bearer /i, '');
+    if (!token) return json({ error: 'Sign in to connect your account.' }, 401);
+    const authClient = createClient(SUPA_URL, SERVICE, { auth: { persistSession: false } });
+    const { data: { user }, error: authError } = await authClient.auth.getUser(token);
+    if (authError || !user) return json({ error: 'Your session has expired.' }, 401);
+    const userId = user.id;
+
     if (!userId) return json({ error: 'userId required' }, 400);
 
     const sb = createClient(SUPA_URL, SERVICE, { auth: { persistSession: false } });

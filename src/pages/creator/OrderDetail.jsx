@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, MessageSquare, Upload, CheckCircle, Clock, Shield, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import DashboardLayout from '../../components/layout/DashboardLayout';
+import WorkLayout from '../../components/work/WorkLayout';
 import { StatusBadge } from '../../components/ui/Badge';
 import SEO from '../../components/SEO';
 import { getOrderById, updateOrderStatus } from '../../lib/db';
@@ -43,8 +43,8 @@ export default function CreatorOrderDetail() {
     { id: 'completed', label: 'Completed' },
   ];
 
-  if (loading) return <DashboardLayout><div className="text-center py-24 text-gray-400">Loading...</div></DashboardLayout>;
-  if (!order) return <DashboardLayout><div className="text-center py-24"><p className="font-heading font-bold text-xl mb-4">Order not found</p><Link to="/creator/orders" className="btn btn-creator btn-md">Back</Link></div></DashboardLayout>;
+  if (loading) return <WorkLayout section="orders"><div className="text-center py-24 text-gray-400">Loading...</div></WorkLayout>;
+  if (!order) return <WorkLayout section="orders"><div className="text-center py-24"><p className="font-heading font-bold text-xl mb-4">Order not found</p><Link to="/creator/work?view=orders" className="btn btn-creator btn-md">Back</Link></div></WorkLayout>;
 
   const stepIndex = statusSteps.findIndex(s => s.id === order.status);
   const commission = escrow?.platform_fee ?? order.amount * 0.2;
@@ -52,9 +52,9 @@ export default function CreatorOrderDetail() {
   const paymentStatus = escrow?.status ?? 'held';
 
   return (
-    <DashboardLayout>
+    <WorkLayout section="orders">
       <SEO title="Order Details" noindex={true} />
-      <Link to="/creator/orders" className="inline-flex items-center gap-2 text-gray-500 hover:text-creator text-sm mb-6 transition-colors">
+      <Link to="/creator/work?view=orders" className="inline-flex items-center gap-2 text-gray-500 hover:text-creator text-sm mb-6 transition-colors">
         <ArrowLeft size={16} /> Back to orders
       </Link>
 
@@ -64,7 +64,7 @@ export default function CreatorOrderDetail() {
             <div className="flex items-start gap-4">
               <img src={order.brandLogo || `https://i.pravatar.cc/56?u=${order.brand_id}`} alt="" className="w-14 h-14 rounded-2xl object-cover" />
               <div className="flex-1">
-                <h1 className="text-xl font-heading font-bold text-gray-900 dark:text-white mb-1">{order.title}</h1>
+                <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white mb-1">{order.title}</h2>
                 <p className="text-gray-500 text-sm">from <span className="font-medium text-gray-800 dark:text-gray-200">{order.brandName}</span></p>
                 <div className="flex items-center gap-3 mt-2">
                   <StatusBadge status={order.status} />
@@ -168,6 +168,6 @@ export default function CreatorOrderDetail() {
           </div>
         </div>
       </div>
-    </DashboardLayout>
+    </WorkLayout>
   );
 }

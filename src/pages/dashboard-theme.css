@@ -1,0 +1,16 @@
+
+/* Both dashboard pages share the marketplace palette, including its dark theme. */
+.workspace-theme {
+  --desk-muted: color-mix(in srgb, var(--market-text) 73%, var(--market-paper));
+  color: var(--market-text);
+}
+.dashboard-shell:has(.workspace-theme) { --dash-ground: var(--market-paper); }
+.workspace-theme :is(h1,h2,h3) { font-family: Georgia, 'Times New Roman', serif; }
+.workspace-theme :is(.bg-gradient-brand,.bg-gradient-creator,.btn-brand,.btn-creator) {
+  background-image: linear-gradient(135deg, var(--market-action), color-mix(in srgb,var(--market-action) 86%,var(--market-paper)));
+  color: var(--market-action-ink);
+}
+.workspace-theme :is(.shadow-glow-brand,.shadow-glow-creator,.btn-brand,.btn-creator) {
+  --tw-shadow-color: color-mix(in srgb,var(--market-action) 22%,transparent);
+  --tw-shadow: var(--tw-shadow-colored);
+}

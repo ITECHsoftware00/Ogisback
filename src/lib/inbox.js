@@ -1,0 +1,5 @@
+export function unreadFor(conversation, role) { return Math.max(0, Number(conversation?.[role === 'creator' ? 'unread_creator' : 'unread_brand']) || 0); }
+export function inboxUrl(path, search, id) { const params = new URLSearchParams(search); if (id) params.set('inbox',id); else params.delete('inbox'); return path + (params.size ? '?'+params.toString() : ''); }
+export function contactFor(conversation, role) { const p=role==='creator'?conversation?.brand_profiles:conversation?.creator_profiles; return {name:p?.name || (role==='creator'?'Brand':'Creator'),avatar:p?.logo_url||p?.avatar_url}; }
+export function filterConversations(rows,role,query,unread) { const term=query.trim().toLowerCase(); return rows.filter(c=>(!unread||unreadFor(c,role)>0)&&(!term||contactFor(c,role).name.toLowerCase().includes(term)||(c.last_message||'').toLowerCase().includes(term))); }
+export function mergeMessages(current,incoming) { return [...new Map([...current,...incoming].map(m=>[m.id,m])).values()].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)); }

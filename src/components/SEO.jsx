@@ -77,7 +77,7 @@ export const websiteSchema = {
   url: SITE_URL,
   potentialAction: {
     '@type': 'SearchAction',
-    target: `${SITE_URL}/explore?q={search_term_string}`,
+    target: `${SITE_URL}/discover?q={search_term_string}`,
     'query-input': 'required name=search_term_string',
   },
 };

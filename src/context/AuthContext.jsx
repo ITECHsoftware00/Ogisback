@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
     () => new URLSearchParams(window.location.search).has('code')
   );
 
-  async function fetchProfile(authUser) {
+  async function fetchProfile(authUser, requestedRole) {
     if (!authUser) { setUser(null); setActiveRole(null); return; }
 
     try {
@@ -33,14 +33,12 @@ export function AuthProvider({ children }) {
 
       if (profileErr && profileErr.code !== 'PGRST116') {
         // PGRST116 = "no rows" — anything else is a real DB error
-        console.error('[fetchProfile] profiles read error:', profileErr);
+        throw profileErr;
       }
 
       if (!profile) {
         const meta = authUser.user_metadata || {};
-        const role = meta.role
-          || localStorage.getItem('ogisback_pending_role')
-          || 'creator';
+        const role = 'brand';
         const name = meta.full_name || meta.name
           || authUser.email?.split('@')[0]
           || 'User';
@@ -49,7 +47,7 @@ export function AuthProvider({ children }) {
           .from('profiles')
           .upsert(
             { id: authUser.id, role, plan: 'free', profile_complete: false },
-            { onConflict: 'id' }
+            { onConflict: 'id', ignoreDuplicates: true }
           );
         if (upsertErr) console.error('[fetchProfile] profiles upsert error:', upsertErr);
 
@@ -78,7 +76,7 @@ export function AuthProvider({ children }) {
 
       if (!profile) {
         console.warn('[fetchProfile] profile still null after upsert — using fallback');
-        const fallbackRole = localStorage.getItem('ogisback_pending_role') || 'creator';
+        const fallbackRole = 'brand';
         setUser({
           id: authUser.id,
           email: authUser.email,
@@ -96,7 +94,18 @@ export function AuthProvider({ children }) {
         last_seen: new Date().toISOString(),
       }).eq('id', authUser.id);
 
-      const role = profile.role;
+      let canInfluence = profile.role === 'creator';
+      if (profile.role === 'brand') {
+        const { data, error } = await supabase.from('influencer_memberships')
+          .select('user_id').eq('user_id', authUser.id).maybeSingle();
+        canInfluence = !!data;
+        if (requestedRole === 'creator' && error) throw error;
+      }
+      const preferred = requestedRole || localStorage.getItem('ogisback_workspace_' + authUser.id);
+      if (requestedRole === 'creator' && !canInfluence) throw new Error('Complete your influencer profile first.');
+      const role = profile.role === 'admin' ? 'admin'
+        : preferred === 'brand' ? 'brand'
+        : preferred === 'creator' && canInfluence ? 'creator' : profile.role;
       let subProfile = null;
 
       if (role === 'creator') {
@@ -117,6 +126,7 @@ export function AuthProvider({ children }) {
         id: authUser.id,
         email: authUser.email,
         role,
+        canInfluence,
         plan: profile.plan,
         profileComplete: profile.profile_complete,
         darkMode: profile.dark_mode,
@@ -132,9 +142,10 @@ export function AuthProvider({ children }) {
       setActiveRole(role);
 
     } catch (err) {
+      if (requestedRole) throw err;
       // Last-resort fallback — never leave the user stuck on the spinner
       console.error('[fetchProfile] unexpected error:', err);
-      const fallbackRole = localStorage.getItem('ogisback_pending_role') || 'creator';
+      const fallbackRole = 'brand';
       setUser({
         id: authUser.id,
         email: authUser.email,
@@ -174,14 +185,12 @@ export function AuthProvider({ children }) {
     localStorage.setItem('ogisback_dark', darkMode);
   }, [darkMode]);
 
-  const signUpWithEmail = async (email, password, role = 'creator') => {
-    localStorage.setItem('ogisback_pending_role', role);
+  const signUpWithEmail = async (email, password) => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: { role }, // passed into raw_user_meta_data so the DB trigger reads it
       },
     });
     if (error) throw error;
@@ -216,7 +225,7 @@ export function AuthProvider({ children }) {
     if (error) throw error;
   };
 
-  const signInWithFacebook = async (role = 'creator') => {
+  const signInWithFacebook = async (role = 'brand') => {
     localStorage.setItem('ogisback_pending_role', role);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'facebook',
@@ -266,7 +275,8 @@ export function AuthProvider({ children }) {
 
   const completeProfile = async () => {
     if (!user) return;
-    await supabase.from('profiles').update({ profile_complete: true }).eq('id', user.id);
+    const { error } = await supabase.from('profiles').update({ profile_complete: true }).eq('id', user.id).select('id').single();
+    if (error) throw error;
     setUser(u => ({ ...u, profileComplete: true }));
   };
 
@@ -277,7 +287,11 @@ export function AuthProvider({ children }) {
     if (data?.plan) setUser(u => ({ ...u, plan: data.plan }));
   };
 
-  const switchRole = (role) => setActiveRole(role);
+  const switchRole = async (role) => {
+    if (!user || !['brand', 'creator'].includes(role)) return;
+    await fetchProfile({ id:user.id, email:user.email }, role);
+    localStorage.setItem('ogisback_workspace_' + user.id, role);
+  };
   const toggleDark = () => setDarkMode(d => !d);
 
   const value = {
@@ -289,7 +303,14 @@ export function AuthProvider({ children }) {
     logout,
     signInWithGoogle,
     signInWithFacebook,
-    signInWithInstagram: signInWithFacebook,
+    signInWithInstagram: import.meta.env.VITE_INSTAGRAM_AUTH_PROVIDER === 'custom:instagram' ? async () => {
+      localStorage.setItem('ogisback_pending_role','brand');
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'custom:instagram',
+        options: {redirectTo: window.location.origin + '/auth/callback'},
+      });
+      if (error) throw error;
+    } : null,
     signInWithEmail,
     signUpWithEmail,
     resendConfirmation,
