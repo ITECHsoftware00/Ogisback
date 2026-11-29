@@ -91,10 +91,12 @@ END $$;
 -- ── 4. Fix Withdrawals: Prevent Status Tampering ───────────────
 -- Creators can INSERT a pending withdrawal and view their own, but CANNOT mark it completed.
 DROP POLICY IF EXISTS "Own withdrawals" ON withdrawals;
+DROP POLICY IF EXISTS "Creator view own withdrawals" ON withdrawals;
 
 CREATE POLICY "Creator view own withdrawals" ON withdrawals
   FOR SELECT USING (creator_id = auth.uid());
 
+DROP POLICY IF EXISTS "Creator insert own withdrawal" ON withdrawals;
 CREATE POLICY "Creator insert own withdrawal" ON withdrawals
   FOR INSERT WITH CHECK (
     creator_id = auth.uid() 
@@ -123,15 +125,18 @@ CREATE TRIGGER trg_protect_withdrawal_status
 -- ── 5. Close Unrestricted 'FOR ALL' RLS Policies ──────────────
 -- Subscriptions: Read-only for users, writes handled by Stripe webhooks/service_role
 DROP POLICY IF EXISTS "Own subscriptions" ON subscriptions;
+DROP POLICY IF EXISTS "User view own subscriptions" ON subscriptions;
 CREATE POLICY "User view own subscriptions" ON subscriptions
   FOR SELECT USING (user_id = auth.uid());
 
 -- Escrow: Participants can view, but writes are managed strictly by order functions
 DROP POLICY IF EXISTS "Escrow participants" ON escrow;
+DROP POLICY IF EXISTS "Escrow participants read" ON escrow;
 CREATE POLICY "Escrow participants read" ON escrow
   FOR SELECT USING (brand_id = auth.uid() OR creator_id = auth.uid());
 
 -- Wallet Transactions: Read-only for users
 DROP POLICY IF EXISTS "Own wallet transactions" ON wallet_transactions;
+DROP POLICY IF EXISTS "User view own wallet transactions" ON wallet_transactions;
 CREATE POLICY "User view own wallet transactions" ON wallet_transactions
   FOR SELECT USING (user_id = auth.uid());
