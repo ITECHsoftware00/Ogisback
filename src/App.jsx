@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import { isSupabaseConfigured } from './supabaseClient';
 import SiteToasts from './components/SiteToasts';
 import { NotificationProvider } from './context/NotificationContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -215,4 +216,22 @@ function AppFrame() {
 // A data router lets editors block SPA navigation without losing their work.
 const router = createBrowserRouter([{ path: '*', element: <AppFrame /> }]);
 
-export default function App() { return <RouterProvider router={router} />; }
+export default function App() {
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F2F7] p-6">
+        <div className="max-w-md w-full rounded-2xl bg-white/80 backdrop-blur-xl border border-white/60 shadow-lg p-6 text-center">
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Configuration Required</h1>
+          <p className="text-sm text-gray-600 mb-4">
+            Missing <code className="px-1.5 py-0.5 rounded bg-gray-100">VITE_SUPABASE_URL</code> or{' '}
+            <code className="px-1.5 py-0.5 rounded bg-gray-100">VITE_SUPABASE_ANON_KEY</code>.
+          </p>
+          <p className="text-xs text-gray-500">
+            Add these environment variables in your hosting provider (e.g. Vercel Project Settings → Environment Variables) and redeploy.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return <RouterProvider router={router} />;
+}
