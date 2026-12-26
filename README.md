@@ -361,3 +361,9 @@ Already deployed to Supabase — no extra hosting needed.
 Runs on Supabase — no extra hosting needed.
 
 Make sure to update all redirect URIs in Google/Facebook/TikTok developer consoles to use your production domain.
+
+## License
+
+The OgisBack source code is released under the MIT License. See [LICENSE](./LICENSE).
+
+The OgisBack name, logo, personal text, photographs, and project images are excluded from this grant unless explicitly stated otherwise. Rights remain with their respective owners. Replace these assets with your own or obtain permission to use them. Third-party dependencies and assets remain subject to their respective licenses.
